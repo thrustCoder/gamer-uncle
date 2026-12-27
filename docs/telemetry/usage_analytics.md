@@ -15,6 +15,7 @@ Each row is a 14-day rolling window snapshot taken on the specified date.
 
 | Snapshot Date | Window | Devices | New Users | Sessions | Events | D1 Return Devices | D7 Return Devices |
 |---|---|---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 2 | 1 | 2 | 20 | 0 | 0 |
 | 2026-10-16 | Oct 3 – Oct 16 | 3 | 2 | 6 | 64 | 0 | 0 |
 | 2026-10-03 | Sep 20 – Oct 3 | 1 | 1 | 1 | 6 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 7 | 1 | 7 | 136 | 0 | 0 |
@@ -27,9 +28,9 @@ Each row is a 14-day rolling window snapshot taken on the specified date.
 ```mermaid
 xychart-beta
     title "Devices Trend (14-day windows)"
-    x-axis ["Feb 19–Mar 4", "Mar 7–Mar 20", "Mar 27–Apr 9", "Apr 27–May 10", "May 26–Jun 8", "Aug 7–Aug 20", "Sep 20–Oct 3", "Oct 3–Oct 16"]
+    x-axis ["Feb 19–Mar 4", "Mar 7–Mar 20", "Mar 27–Apr 9", "Apr 27–May 10", "May 26–Jun 8", "Aug 7–Aug 20", "Sep 20–Oct 3", "Oct 3–Oct 16", "Dec 13–Dec 26"]
     y-axis "Devices" 0 --> 25
-    bar [22, 13, 6, 10, 3, 7, 1, 3]
+    bar [22, 13, 6, 10, 3, 7, 1, 3, 2]
 ```
 
 **Key metrics:**
@@ -44,26 +45,24 @@ xychart-beta
 
 > **Note**: Geo data is derived from IP-based geolocation by Application Insights (`ClientCountryOrRegion`, `ClientStateOrProvince`, `ClientCity` fields). Accuracy may vary for VPN or carrier NAT users. This table is **replaced** each snapshot (not appended).
 
-**Snapshot: 2026-10-16 (Oct 3 – Oct 16) — by country:**
+**Snapshot: 2026-12-26 (Dec 13 – Dec 26) — by country:**
 
 | Country | Devices | Events | % of Events |
 |---|---|---|---|
-| United States | 2 | 47 | 73.4% |
-| Canada | 1 | 17 | 26.6% |
+| Rwanda | 1 | 15 | 75.0% |
+| United States | 1 | 5 | 25.0% |
 
 **Top cities:**
 
 | Country | State/Region | City | Devices | Events |
 |---|---|---|---|---|
-| United States | Florida | Miami | 1 | 29 |
-| United States | Washington | Mill Creek | 1 | 18 |
-| Canada | British Columbia | Vancouver | 1 | 17 |
+| Rwanda | Kigali | Kigali | 1 | 15 |
+| United States | Florida | Miami | 1 | 5 |
 
 ```mermaid
-pie title "Events by City (Oct 16 Snapshot)"
-    "Miami, FL" : 29
-    "Mill Creek, WA" : 18
-    "Vancouver, BC" : 17
+pie title "Events by City (Dec 26 Snapshot)"
+    "Kigali, Rwanda" : 15
+    "Miami, FL" : 5
 ```
 
 ---
@@ -76,6 +75,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 2 | 2 | 2 | 2 |
 | 2026-10-16 | Oct 3 – Oct 16 | 6 | 3 | 7 | 3 |
 | 2026-10-03 | Sep 20 – Oct 3 | 1 | 1 | 1 | 1 |
 | 2026-08-20 | Aug 7 – Aug 20 | 8 | 4 | 9 | 5 |
@@ -89,6 +89,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 1 | 1 | 1 | 1 |
 | 2026-10-16 | Oct 3 – Oct 16 | 0 | 0 | 0 | 0 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 3 | 3 | 3 | 3 |
@@ -102,6 +103,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 0 | 0 | 0 | 0 |
 | 2026-10-16 | Oct 3 – Oct 16 | 2 | 2 | 2 | 2 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 4 | 4 | 5 | 4 |
@@ -115,6 +117,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 1 | 1 | 1 | 1 |
 | 2026-10-16 | Oct 3 – Oct 16 | 1 | 1 | 1 | 1 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 2 | 2 | 2 | 2 |
@@ -128,6 +131,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 0 | 0 | 0 | 0 |
 | 2026-10-16 | Oct 3 – Oct 16 | 1 | 1 | 1 | 1 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 3 | 3 | 3 | 3 |
@@ -141,6 +145,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 0 | 0 | 0 | 0 |
 | 2026-10-16 | Oct 3 – Oct 16 | 0 | 0 | 0 | 0 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 4 | 3 | 4 | 3 |
@@ -154,6 +159,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 0 | 0 | 0 | 0 |
 | 2026-10-16 | Oct 3 – Oct 16 | 0 | 0 | 0 | 0 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 3 | 2 | 3 | 2 |
@@ -167,6 +173,7 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 | Snapshot Date | Window | Taps | Unique Devices | Screen Views | View Devices |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 1 | 1 | 1 | 1 |
 | 2026-10-16 | Oct 3 – Oct 16 | 1 | 1 | 1 | 1 |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | 0 |
 | 2026-08-20 | Aug 7 – Aug 20 | 2 | 2 | 2 | 2 |
@@ -180,10 +187,10 @@ Feature taps from the Landing screen and corresponding screen views. Each featur
 
 ```mermaid
 xychart-beta
-    title "Feature Taps — Oct 3–Oct 16"
+    title "Feature Taps — Dec 13–Dec 26"
     x-axis ["Chat", "Setup", "Search", "Turn", "Dice", "Timer", "Team", "Score"]
-    y-axis "Taps" 0 --> 7
-    bar [6, 0, 2, 1, 1, 0, 0, 1]
+    y-axis "Taps" 0 --> 3
+    bar [2, 1, 0, 1, 0, 0, 0, 1]
 ```
 
 ---
@@ -192,12 +199,11 @@ xychart-beta
 
 > **Note**: This table is **replaced** each snapshot (not appended) since version mix changes completely across periods.
 
-**Snapshot: 2026-10-16 (Oct 3 – Oct 16):**
+**Snapshot: 2026-12-26 (Dec 13 – Dec 26):**
 
 | Version | Sessions | Devices | % of Sessions |
 |---|---|---|---|
-| 4.0.3 | 3 | 2 | 50.0% |
-| 4.0.2 | 3 | 1 | 50.0% |
+| 4.0.3 | 2 | 2 | 100.0% |
 
 ---
 
@@ -207,6 +213,8 @@ Platform mix for non-web client traffic. Rows are appended for each snapshot to 
 
 | Snapshot Date | Window | Platform | Devices | Sessions | % of Sessions | Events | % of Events |
 |---|---|---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | iOS | 0 | 0 | 0.0% | 0 | 0.0% |
+| 2026-12-26 | Dec 13 – Dec 26 | Android | 2 | 2 | 100.0% | 20 | 100.0% |
 | 2026-10-16 | Oct 3 – Oct 16 | iOS | 2 | 3 | 50.0% | 35 | 54.7% |
 | 2026-10-16 | Oct 3 – Oct 16 | Android | 1 | 3 | 50.0% | 29 | 45.3% |
 | 2026-10-03 | Sep 20 – Oct 3 | iOS | 1 | 1 | 100.0% | 6 | 100.0% |
@@ -220,6 +228,7 @@ Platform mix for non-web client traffic. Rows are appended for each snapshot to 
 
 | Snapshot Date | Window | Shown | Dismissed | Rated | Conversion |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 0 | 0 | 0 | — |
 | 2026-10-16 | Oct 3 – Oct 16 | 2 | 1 | 1 | 50% |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | — |
 | 2026-08-20 | Aug 7 – Aug 20 | 0 | 0 | 0 | — |
@@ -233,6 +242,7 @@ Platform mix for non-web client traffic. Rows are appended for each snapshot to 
 
 | Snapshot Date | Window | Prompted | Accepted | Dismissed | Conversion |
 |---|---|---|---|---|---|
+| 2026-12-26 | Dec 13 – Dec 26 | 0 | 0 | 0 | — |
 | 2026-10-16 | Oct 3 – Oct 16 | 0 | 0 | 0 | — |
 | 2026-10-03 | Sep 20 – Oct 3 | 0 | 0 | 0 | — |
 | 2026-08-20 | Aug 7 – Aug 20 | 0 | 0 | 0 | — |
@@ -248,6 +258,6 @@ Platform mix for non-web client traffic. Rows are appended for each snapshot to 
 
 - **Source**: `AppEvents` table in Log Analytics workspace `gamer-uncle-prod-log-analytics-ws` (GUID: `5ae63b98-a993-499d-821b-12dcbbe5fe51`)
 - **Excluded**: `platform == 'web'` — web traffic originates from CI/CD functional tests (E2E Playwright), not real users. Confirmed: all 8 web sessions occurred in a single ~20-minute burst on Feb 28 00:33–00:52 UTC with 7 distinct randomly-generated device IDs.
-- **Latest snapshot coverage**: The 2026-10-16 snapshot window is Oct 3 – Oct 16. Non-web client telemetry recorded 3 devices, 2 first opens, 6 sessions, 64 events, and 12 chat messages across iOS and Android. Server-side `AppRequests` also recorded recommendation, voice, and game-search operations during the window, confirming the increase reflects real app activity rather than health probes or crawlers.
+- **Latest snapshot coverage**: The 2026-12-26 snapshot window is Dec 13 – Dec 26 (UTC). Non-web client telemetry recorded 2 devices, 1 first open, 2 sessions, 20 events, and 1 chat message, all from Android on 4.0.3; the first client event was Dec 23 18:24 UTC and the latest was Dec 26 07:43 UTC. Server-side `AppRequests` for the window contained no recommendation, voice, or game-search operations — only a single source generating health-probe-style traffic — so the low volume reflects genuinely low usage rather than a telemetry gap. The previous snapshot (Oct 3 – Oct 16) is the most recent one in the report; Oct 17 – Dec 12 has not been snapshotted.
 - **Retention**: Log Analytics workspace has 90-day retention. Data older than 90 days will be unavailable.
 - **Refresh cadence**: Append new snapshot rows to each table every ~14 days to build trend data.
