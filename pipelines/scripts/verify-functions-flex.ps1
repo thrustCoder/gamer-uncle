@@ -36,11 +36,21 @@ if ($subscription -ne 'e1a26719-3504-42e4-bc8c-05aa63259e4b') {
     throw 'The service connection is not using the assessed migration subscription.'
 }
 
-$app = Invoke-AzureJson @('functionapp', 'show', '--name', $AppName, '--resource-group', $ResourceGroup)
-$plan = Invoke-AzureJson @('appservice', 'plan', 'show', '--ids', $app.serverFarmId)
-if ($plan.sku.name -ne 'FC1' -or $app.kind -notmatch 'linux' -or
-    $app.functionAppConfig.runtime.name -ne 'dotnet-isolated' -or
-    $app.functionAppConfig.runtime.version -ne '10.0' -or $app.state -ne 'Running') {
+# Flex fields can be omitted by the CLI's flattened functionapp show response.
+$site = Invoke-AzureJson @(
+    'rest', '--method', 'get', '--url',
+    "https://management.azure.com/subscriptions/$subscription/resourceGroups/$([uri]::EscapeDataString($ResourceGroup))/providers/Microsoft.Web/sites/${AppName}?api-version=2024-11-01"
+)
+$app = $site['properties']
+$config = if ($app -is [System.Collections.IDictionary]) { $app['functionAppConfig'] }
+$runtime = if ($config -is [System.Collections.IDictionary]) { $config['runtime'] }
+if ($site['kind'] -notmatch 'linux' -or $runtime -isnot [System.Collections.IDictionary] -or
+    $runtime['name'] -ne 'dotnet-isolated' -or $runtime['version'] -ne '10.0' -or
+    $app['state'] -ne 'Running' -or [string]::IsNullOrWhiteSpace($app['serverFarmId'])) {
+    throw 'The replacement must be a running Linux Flex Consumption app configured for .NET 10 isolated.'
+}
+$plan = Invoke-AzureJson @('appservice', 'plan', 'show', '--ids', $app['serverFarmId'])
+if ($plan.sku.name -ne 'FC1') {
     throw 'The replacement must be a running Linux Flex Consumption app configured for .NET 10 isolated.'
 }
 
@@ -108,7 +118,7 @@ $expected = @((Get-Content -LiteralPath $MetadataPath -Raw | ConvertFrom-Json).n
 if ($expected.Count -ne 13 -or @($expected | Sort-Object -Unique).Count -ne 13) {
     throw 'The validated artifact must contain all 13 unique function definitions.'
 }
-$hostname = $app.defaultHostName
+$hostname = $app['defaultHostName']
 if ($hostname -notmatch '^[a-zA-Z0-9.-]+\.azurewebsites\.net$') {
     throw 'The Azure-reported replacement hostname is invalid.'
 }

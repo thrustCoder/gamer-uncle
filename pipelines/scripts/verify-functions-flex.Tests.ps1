@@ -31,19 +31,29 @@ function az {
     elseif ($Arguments[0] -eq 'appservice') {
         $value = @{ sku = @{ name = if ($flexTestScenario -eq 'legacy-plan') { 'Y1' } else { 'FC1' } } }
     }
-    elseif ($Arguments[1] -eq 'show') {
-        $value = @{
-            serverFarmId = '/mock-plan'
-            kind = if ($flexTestScenario -eq 'windows') { 'functionapp' } else { 'functionapp,linux' }
-            state = if ($flexTestScenario -eq 'stopped') { 'Stopped' } else { 'Running' }
-            functionAppConfig = @{ runtime = @{
-                name = 'dotnet-isolated'
-                version = if ($flexTestScenario -eq 'wrong-runtime') { '8.0' } else { '10.0' }
-            } }
-            defaultHostName = if ($flexTestScenario -eq 'invalid-hostname') {
-                'unexpected.example.invalid'
-            } else { 'replacement.azurewebsites.net' }
+    elseif ($Arguments[0] -eq 'rest') {
+        $url = $Arguments[[Array]::IndexOf($Arguments, '--url') + 1]
+        if ($url -notmatch '^https://management\.azure\.com/subscriptions/e1a26719-3504-42e4-bc8c-05aa63259e4b/resourceGroups/mock-rg/providers/Microsoft\.Web/sites/replacement-app\?api-version=\d{4}-\d{2}-\d{2}$') {
+            throw 'Unexpected ARM resource or API version for Flex app validation.'
         }
+        $value = @{
+            kind = if ($flexTestScenario -eq 'windows') { 'functionapp' } else { 'functionapp,linux' }
+            properties = @{
+                serverFarmId = '/mock-plan'
+                state = if ($flexTestScenario -eq 'stopped') { 'Stopped' } else { 'Running' }
+                functionAppConfig = @{ runtime = @{
+                    name = 'dotnet-isolated'
+                    version = if ($flexTestScenario -eq 'wrong-runtime') { '8.0' } else { '10.0' }
+                } }
+                defaultHostName = if ($flexTestScenario -eq 'invalid-hostname') {
+                    'unexpected.example.invalid'
+                } else { 'replacement.azurewebsites.net' }
+            }
+        }
+        if ($flexTestScenario -eq 'missing-runtime') { $value.properties.Remove('functionAppConfig') }
+    }
+    elseif ($Arguments[0] -eq 'functionapp' -and $Arguments[1] -eq 'show') {
+        $value = @{ kind = 'functionapp,linux'; serverFarmId = $null; state = $null }
     }
     elseif ($Arguments[1] -eq 'keys') {
         $value = if ($flexTestScenario -eq 'missing-key') { '' } else { 'mock-host-key' }
@@ -120,6 +130,7 @@ try {
         @{ name = 'legacy-plan'; error = 'Linux Flex Consumption' },
         @{ name = 'windows'; error = 'Linux Flex Consumption' },
         @{ name = 'wrong-runtime'; error = 'Linux Flex Consumption' },
+        @{ name = 'missing-runtime'; error = 'Linux Flex Consumption' },
         @{ name = 'stopped'; error = 'Linux Flex Consumption' },
         @{ name = 'missing-config'; error = 'Missing pre-provisioned' },
         @{ name = 'missing-storage'; error = 'storage configuration is required' },
