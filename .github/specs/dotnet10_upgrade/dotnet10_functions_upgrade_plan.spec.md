@@ -9,16 +9,27 @@
 > continue to operate, but security updates will no longer be provided.
 
 - **Deadline**: 10 November 2026
-- **Live Azure assessment**: 8 November 2026; read-only refreshes on 10 and 17 November 2026
-- **Spec updated**: 17 November 2026 (local time; verification timestamps below are UTC)
+- **Live Azure assessment**: 8 November 2026; read-only refreshes on 10, 17, 19, and 20 November and 26 December 2026
+- **Spec updated**: 26 December 2026 (local time; verification timestamps below are UTC)
 - **Runway**: The support deadline has passed; both source apps still use .NET 8.
   Treat unsupported-runtime exposure as urgent without bypassing rollout gates.
 - **Affected subscription**: `e1a26719-3504-42e4-bc8c-05aa63259e4b` (Visual Studio Enterprise Subscription)
-- **Status**: Repository implementation is committed and pushed in
-  [PR #166](https://github.com/thrustCoder/gamer-uncle/pull/166). Actual local host verification,
+- **Status**: Repository implementation and the preflight evidence were merged in
+  [PR #166](https://github.com/thrustCoder/gamer-uncle/pull/166) on 17 November 2026
+  (merge commit `f0450e30cc5599b14bea45b41185b7f6b1ba31be`). Actual local host verification,
   Azure DevOps server-side preview, and a read-only preflight refresh have completed.
-  Real dev workload validation and operational migration remain pending.
-  Azure provisioning, deployment, access changes, sync execution, and cutover remain separately gated.
+  Dev provisioning configuration was committed and pushed in
+  `33e743ce25bf5225f5c940be82f8d561b049d71a` and is under review in
+  [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167).
+  The user subsequently approved and completed only the empty, disabled dev bootstrap
+  described below: the app/plan/storage and four scoped grants are provisioned.
+  The November Azure Portal diagnostic reported a West US Flex quota of 512,000 MB
+  with usage within limits; refresh immediately before the first approved run.
+  Azure DevOps pipeline authorization and the CI principal's dev ARM role are confirmed.
+  The deployment-guard fix is local; required PR review, an eligible independent approver,
+  an approved main-branch run, and real dev workload validation remain pending.
+  Further provisioning/access changes, code deployment, sync execution, and cutover remain
+  separately gated.
 
 This specification establishes the proposed change, approval gates, and acceptance criteria.
 Updating or approving this document does not authorize provisioning, deployment, disabling
@@ -91,9 +102,10 @@ identity through `AZURE_CLIENT_ID`; the replacement must preserve that configura
 the identity's actual access to dependencies.
 
 Azure CLI listed **West US** as supporting Flex Consumption and listed **.NET 10 isolated**
-as an available Flex runtime there. Flex memory quota, cost, deployment permissions, complete
-configuration compatibility, effective dependency access, and cutover/drain readiness remain
-unverified. Identity assignments and a dated Durable status snapshot are recorded below; neither
+as an available Flex runtime there. Actual West US quota/usage evidence was subsequently obtained
+through the portal, as recorded below. Operating cost, deployment permissions, complete configuration
+compatibility, effective dependency access, and cutover/drain readiness remain unverified.
+Identity assignments and a dated Durable status snapshot are recorded below; neither
 establishes replacement access or source isolation. At assessment, the local machine had .NET 8
 and 9 SDKs installed, but no .NET 10 SDK;
 repository preparation subsequently used a session-local .NET 10 SDK without replacing them.
@@ -127,6 +139,8 @@ job near line 161, deployments near lines 485 and 1166, and alert resource looku
 956 and 1480. Line numbers describe the assessment baseline and may move during implementation.
 
 ### Repository preparation and non-mutating verification evidence
+
+This table records the PR #166 preparation, before the separately approved dev bootstrap below.
 
 | Area | Observed result |
 |---|---|
@@ -232,7 +246,7 @@ work. Recheck name availability and quota immediately before an approved provisi
 | Telemetry | Reuse `gamer-uncle-dev-app-insights`; distinguish the replacement by cloud role/resource identity. Do not retarget source alerts before approved dev cutover |
 | Trigger safety | Set all five starters disabled before deploying any code; disabled code deployment does not authorize enabling a starter or running a sync |
 | Provisioning | Prepare a narrowly scoped, repeatable configuration and review its changes before apply; no automatic bulk migration/copy of legacy settings |
-| Remaining gates | Actual Flex quota/capacity, deployment-principal access, named independent approvers, workload inputs/limits, recovery objectives, and explicit resource/access approval |
+| Remaining gates | Actual Flex quota/capacity, deployment-principal access, named independent approvers, workload inputs/limits, recovery objectives, and explicit resource/access approval; initial validation budget recorded below |
 
 Public West US Flex On Demand prices retrieved on 17 November are USD `0.000037` per billable
 GB-second and USD `0.40` per million billable executions, before discounts and excluding storage,
@@ -240,12 +254,190 @@ transactions, telemetry, Cosmos, and networking. For illustration, one 2-GB grou
 executing for one hour is USD `0.2664` before grants and execution charges; this is not a monthly
 estimate or a hard spending cap. Free grants are subscription-shared and must not be assumed
 available. A maximum of 1 applies per scaling group, not to the app's aggregate instance count.
-Approve an operating budget and validate actual consumption before workload execution.
+Validate actual consumption before workload execution; approve ongoing operating costs before
+enabling normal scheduling.
 
-GitHub's active rules require one eligible approval, code-owner review, and approval of the last
-push; stale approvals are dismissed on push. The user's chat review does not satisfy those
-recorded GitHub requirements. Only squash merging is allowed by the active pull-request rule.
-Do not self-approve, bypass rules, or weaken deployment approvals to complete this migration.
+PR #166 merged at `2026-11-18T06:55:55Z`; the native merge watcher confirmed the terminal state.
+The session did not self-approve or bypass GitHub rules. Future pull requests must still satisfy
+recorded GitHub approval requirements; chat approval does not replace them.
+
+### Dev provisioning preparation and approved bootstrap
+
+The user approved the proposed dev target design and preparation only. The repeatable
+configuration is `infrastructure\functions\dev-flex.bicep`. Local Bicep compilation and checks
+of the compiled ARM template passed: .NET 10/FC1, the approved capacity, all five starters
+disabled, identity-only new storage, dev dependencies only, and no secret-value retrieval.
+The template preserves the observed dev database/container and sync-count settings. It resolves
+the existing BGG Key Vault reference through the dev UAMI and proposes Secrets User only at
+that secret's scope, not across the whole vault.
+
+An Incremental ARM what-if with Provider validation succeeded against the explicit advisory
+subscription and `gamer-uncle-dev-rg`. It predicted nine creates: the new storage account,
+blob-service/container resources, three storage role assignments, one BGG-secret role assignment,
+the FC1 plan, and the replacement app. Existing resources were ignored, with no predicted
+existing-resource modification or deletion. The user committed and pushed this follow-up as
+`33e743ce25bf5225f5c940be82f8d561b049d71a`; PR #167 targets `main`. It is not an amendment to
+merged PR #166. A subsequent Provider-level preview of that pushed template again predicted
+only the same nine creates.
+
+What-if is a preview, not deployment or effective-access evidence. It does not confirm actual
+Flex regional quota, role propagation, Key Vault resolution, host startup, CI-principal access,
+or real workload behavior. The source's discovered `FunctionFlexQuota` diagnostic also returned
+"Site SKU unavailable" / no Flex SKU data for the current site; no actual quota was established.
+The subscription-selected quota CLI query returned `MissingRegistrationForResourceProvider`
+for `Microsoft.Quota`; no provider registration or quota increase was performed. The official
+[Flex quota guidance](https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-plan#regional-subscription-memory-quotas)
+allows creating an app even when quota is exhausted and exposes the quota tool through an
+existing Flex app. Neither fact establishes this subscription's quota or workload readiness.
+
+The user selected **USD 10 of additional spend for the initial dev-validation phase** as a
+planning threshold, not a hard spending cap or permission to create resources. Include new
+compute, storage, and telemetry consumption when tracking that threshold. No budget alert or
+automated spending control has been created; ongoing operational costs remain a later decision.
+
+The user explicitly approved an exception to the quota-before-any-apply ordering for **only an
+empty, disabled dev bootstrap**: the nine previewed creates, including the four scoped access
+assignments. Review costs against the threshold, recheck source configuration/name availability
+and the unchanged template hash, and review a fresh what-if before applying. Use only the assessed
+subscription and dev resource group, with Incremental mode; never Complete mode.
+
+After infrastructure creation, query actual regional quota/usage using the new Flex app and
+verify resource configuration and the scoped assignments. **Unresolved or insufficient quota
+still blocks code deployment and workload execution.** This approval does not authorize code
+deployment, starter enablement, syncs, source changes, or any production changes. Do not register
+providers, request quota increases, broaden access, or clean up resources automatically.
+The approved execution record is `.azure\deployment-plan.md`; the migration specification remains
+the primary plan. No infrastructure has been applied at the time of this approval entry.
+
+#### Applied bootstrap and remaining block: 17 November 2026 local
+
+Deployment `functions-flex-dev-bootstrap-20261118` succeeded at
+`2026-11-18T07:38:00Z`, correlation ID `56570a64-2496-468e-b6a3-ebea318f0103`.
+The applied Bicep SHA256 remained
+`36C8CBF3FFF42408201158DCB847424DAD6DED325492A43785CE0995C5543244`.
+ARM operations confirmed exactly the nine approved creates plus reads of existing dependencies;
+no source or production resources were modified.
+
+Read-only verification completed at `2026-11-18T07:45:35Z`: the new app is Running on Linux
+FC1 with `dotnet-isolated` `10.0`, 2,048 MB, maximum one on-demand instance per scaling group,
+and zero always-ready instances. All five starter-disable flags are literal `"true"`.
+Host/deployment storage uses the existing UAMI and the new account only; the hub is
+`GamerUncleDevNet10Flex`. The new private deployment container, storage security settings,
+three account-scoped data roles, and BGG-secret-only Secrets User assignment were verified.
+The BGG Key Vault reference reports `Resolved` without retrieving or recording its value.
+Effective worker access to BGG/Cosmos/storage and actual runtime behavior are not yet established.
+
+The empty app endpoint is
+[https://gamer-uncle-dev-function-flex.azurewebsites.net](https://gamer-uncle-dev-function-flex.azurewebsites.net).
+Its root returned HTTP 200 and ARM function inventory returned zero functions at
+`07:46:52Z` / `07:46:54Z`. These confirm an empty bootstrap, not a deployed-function readiness
+check. No function code was deployed, no starter was enabled, and no sync was invoked.
+The source dev app still reports Running/Y1/net8, its expected configuration, and no starter
+disable flags. Production remains outside this operation.
+
+At bootstrap, the new app's `FunctionFlexQuota` diagnostic returned **no quota information for the selected
+time range**, both with its default window and an explicit expanded two-day window. Actual
+West US quota, usage, and headroom therefore remain unknown; do not infer zero usage or use a
+published default. **Stop before code deployment or execution** until authoritative quota
+evidence is available through the Flex quota tool or Azure support. No provider registration,
+quota increase, additional grants, or cleanup was attempted.
+
+All nine reported PR #167 checks passed for `33e743c`, but GitHub review remains required.
+The approval/result documentation added after that commit is local and uncommitted; it is not
+yet part of the PR. Keep the USD 10 planning threshold under review: provisioned storage and
+other meters can accrue cost even while no function code is deployed, and billing data can lag.
+
+#### Browser quota and CI evidence: 19-20 November 2026 local
+
+Read-only Browser MCP investigation used Azure Portal in the migration subscription's directory.
+The dev app overview confirmed West US/Flex/2,048 MB and still showed the empty-app
+function-creation screen. In **Diagnose and solve problems -> Flex Consumption Quota**, selecting
+`westus` and clicking the diagnostic's **Submit** produced the subscription-specific report.
+This submitted a read-only diagnostic query, not a quota-increase request.
+
+| Evidence | Observed value |
+|---|---|
+| Subscription / region | `e1a26719-3504-42e4-bc8c-05aa63259e4b` / `westus` |
+| Applied quota | Max Allowed Core Count `250`; Max Memory (MB) `512000` |
+| Quota report timestamp (UTC) | `2026-11-20T06:29:06Z` |
+| Recommendation | `No action needed. Current usage is within limits.` |
+| Displayed app usage | All 24 hourly accessibility data labels report `0.00` cores for `gamer-uncle-dev-function-flex`, from `2026-11-19T06:00:00Z` through `2026-11-20T05:00:00Z` |
+| Headroom boundary | The displayed historical usage is negligible relative to the 512,000-MB allowance; it is rounded hourly evidence, not an instantaneous usage measurement or reserved capacity. Refresh quota/usage immediately before approved deployment and execution |
+
+After the sign-in handoffs on 20 November local time, selecting and applying a new
+**Last 12 Hours** window reconfirmed `westus`, `250` cores / `512000` MB, and the same
+within-limits recommendation. That report's quota timestamp was `2026-11-20T06:45:12Z`;
+its regional chart covered `06:45Z` through `18:25Z`, and all 12 displayed hourly app
+samples from `06:00Z` through `17:00Z` were `0.00` cores. These are still sampled values,
+not instantaneous capacity. Merely clicking **Refresh** had retained the earlier window;
+select a newly ending time range and requery the region for the later deployment preflight.
+
+This resolves the missing quota-evidence blocker for the current dev preflight. It does not
+establish worker readiness or authorize deployment/execution. No provider registration, quota
+increase, additional grants, code deployment, sync, source change, or production change occurred.
+The earlier empty/default diagnostic responses did not establish a quota shortage.
+Sanitized evidence is retained in session file `dev-flex-portal-quota-20261120.json`.
+
+Browser inspection also confirmed that PR #167 remains open at `33e743c`, with all nine reported
+checks successful and no reviews recorded. Its Functions check links to Azure DevOps pipeline `2`,
+run **`807` / `20261118.3`**. The successful **Record Functions Artifact SHA256** log reports
+`c6b323de463604f15d06a85d16108cac447fbb7d8e5fe2f9b17e56b52cff1955`.
+That run checked out `refs/pull/167/merge`; its Functions deployment/evidence stages were skipped.
+This is CI build evidence, **not an approved deployable main-branch run**. Do not substitute its
+hash, or the earlier local ZIP hash, for the output of the later approved deployment run.
+
+The pipeline still defaults both Functions deployment opt-ins to `false`; the target app and
+`functionsMigrationApprovers` default to `__REQUIRED__`. Self-approval is disabled.
+Effective access through `gamer-uncle-dev-sc`, eligible named independent approvers, and the
+deployment-run artifact/hash still need confirmation. Public CI logs were readable without an
+Azure DevOps sign-in; that does not establish permission to inspect service connections or deploy.
+Subsequent user-completed sign-in handoffs repeatedly returned to the Azure DevOps account/profile
+page; the requested project did not expose signed-in project settings. Browser inspection of the
+service connection and approvers is therefore **blocked by project sign-in/navigation**, not a
+proven RBAC failure. Do not change permissions or browser/authentication security settings to
+force access. No pipeline was queued, approved, rerun, or changed.
+
+The next gates are to publish the pending documentation and satisfy PR review/merge requirements,
+confirm existing CI identity/access and named approvers without broadening permissions, then
+obtain separate approval for a disabled dev code deployment from `main`. Review the complete run's
+stage selection before queueing: opting out of production **Functions** deployment does not by
+itself exclude unrelated API/mobile/production deployment stages. The approved execution must
+remain dev-Functions-only, with all five starters disabled. Bounded workload approval and inputs
+remain a subsequent gate; production provisioning/cutover remains separate.
+
+#### Read-only deployment preflight: 26 December 2026 local
+
+- **Azure DevOps access:** The correct signed-in account reached Project settings from the
+  organization home and remained signed in on pipeline `2` after refresh. The pipeline
+  `thrustCoder.gamer-uncle` is authorized to use `gamer-uncle-dev-sc`. The project overview
+  displayed one member, and the service connection has no checks of its own. No eligible
+  independent manual approver has been confirmed; retain the pipeline's no-self-approval rule.
+- **Azure access and app state:** The enabled federated CI principal has an unconditional
+  `Contributor` assignment on `gamer-uncle-dev-rg`. This confirms its assigned ARM role, not a
+  successful federated OneDeploy. Do not infer live deployment or storage data-plane access
+  from this role; the app uses a separate user-assigned identity for deployment storage.
+  The target remains FC1/Linux/.NET 10 isolated, 2,048 MB, maximum one instance per scaling
+  group, no always-ready instances, zero deployed functions, and all five starters disabled.
+  Both source apps are still running .NET 8 isolated.
+- **Guard fix:** The live CLI `az functionapp show` omitted Flex runtime/plan/state fields
+  expected by the guard. Use the pinned ARM site GET and its `properties` instead. The
+  corrected pre-deploy guard passed against the empty dev target under the inspecting Azure
+  identity, not the pipeline identity. No host key was accessed and no code was deployed.
+- **First run scope:** The Azure DevOps stage picker accepted a draft with only `DevBuild`,
+  `DevTest`, and `DevDeployFunctions` selected. The draft was discarded without queueing.
+  Pin the reviewed `main` commit containing the fix. Opt into dev only, use
+  `gamer-uncle-dev-function-flex` and the confirmed independent approver, explicitly exclude
+  every other stage, and require approval against the current run's Functions ZIP hash.
+  This scope is for disabled code deployment only. `FunctionsValidationDev` depends on
+  `FunctionalTestsDev`, which depends on the dev API deployment; the dev-only run must not
+  be used for same-run production promotion. Resolve that dependency before planning promotion.
+- **Remaining before queue:** Publish the local fix and evidence and satisfy the required
+  review on [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167).
+  A normal merge into `main` can trigger API, mobile, and alert deployments;
+  review that scope separately rather than treating merge as a Functions-only action.
+  Confirm the independent approver and refresh the West US quota in the Flex diagnostic close
+  to the approved run. `Microsoft.Quota` was still unregistered; it was not changed. No run,
+  deployment, access change, or sync was performed.
 
 ---
 
@@ -315,8 +507,9 @@ this shared project or add multi-targeting merely for this migration.
 
 The proposed target is **new Flex Consumption apps alongside the existing apps**, in the same
 resource groups and West US region, subject to quota and user approval. Retain the originals for
-rollback; do not delete/recreate them to preserve their names. Replacement names remain to be
-approved. Flex does not support deployment slots, so this is not a slot-swap deployment.
+rollback; do not delete/recreate them to preserve their names. Dev names were approved above;
+production replacement names still require approval. Flex does not support deployment slots,
+so this is not a slot-swap deployment.
 
 Inventory and deliberately translate settings, including storage, identity, Cosmos, BGG credentials,
 Key Vault references if used, telemetry, environment selection, HTTPS/authentication, networking,
@@ -332,9 +525,10 @@ A new system-assigned identity is a different principal: discover and explicitly
 role assignments needed for it. New app URLs and function keys must be handled through approved
 operational configuration, not assumed to match the originals.
 
-The repository has alert Bicep templates, but the inspected infrastructure does not define the
-Functions app/plan itself. Decide whether to add narrowly scoped provisioning IaC or an approved,
-repeatable migration runbook. Do not expand this into a general infrastructure rewrite.
+At assessment, the repository had alert Bicep templates but did not define the Functions app/plan
+itself. The approved dev bootstrap now uses `infrastructure\functions\dev-flex.bicep`; choose and
+approve a similarly narrow, repeatable production configuration before production provisioning.
+Do not expand this into a general infrastructure rewrite.
 
 Elastic Premium or Dedicated hosting is a contingency requiring a separate compatibility, cost,
 and approval decision if a concrete Flex blocker is found; it is not the default.
@@ -510,7 +704,10 @@ The Functions upgrade must be verifiable without deploying a net10 artifact to a
 
 Dev must exercise the same hosting, identity, storage, and deployment approach intended for prod.
 
-- [ ] Provision the approved dev replacement with isolated Durable state and all five starters disabled.
+- [x] Provision the approved empty dev replacement with isolated Durable state and all five
+  starters disabled.
+- [x] Obtain actual West US quota/usage evidence through the region-selected Flex diagnostic;
+  retain its timestamps/precision limits and refresh before an approved deployment or execution.
 - [ ] Configure dependencies and deploy through the updated pipeline.
 - [ ] Verify runtime/configuration, expected functions, HTTP behavior, identity access, and telemetry.
 - [ ] Run a small approved sync to terminal completion and confirm the expected Cosmos result.
@@ -556,16 +753,22 @@ Closure follows operational evidence, not merely a deployment-task success or ad
 
 ## Target Schedule and Approval Gates
 
-As of 17 November, repository preparation, local host verification, and server-side preview have
-completed, but cloud migration has not started. The support deadline has passed. Record a revised
-migration ETA and explicit risk ownership after resolving the resource, quota, cost, access, and
+As of 26 December, the approved empty dev bootstrap remains intact, historical quota/usage
+evidence is on record, and the CI connection's Azure DevOps authorization and role have been checked.
+The guard fix remains local. Code deployment, real dev validation, and cutover have not started.
+The support deadline has passed. Record a revised migration ETA and explicit risk ownership after resolving the
+remaining resource, cost, access, and
 recovery gates; no production completion date is established by the current evidence.
 
 | Target | Milestone | Gate |
 |---|---|---|
 | 10 November 2026 | Repository preparation, local host verification, server preview, and read-only preflight refresh | Completed evidence above; no Azure changes or sync execution |
-| 17 November 2026 | Refreshed source/runtime/backup/Durable evidence and proposed dev names, capacity, identity, and pricing | Read-only checks completed; quota, budget, access, and provisioning approval remain open |
-| Next, after scoped approval | Dev provisioning, disabled code deployment, and bounded workload/recovery validation | Approved names, capacity, cost, identities/storage, inputs, and recovery plan |
+| 17 November 2026, read-only refresh | Refreshed source/runtime/backup/Durable evidence and proposed dev names, capacity, identity, and pricing | At that refresh, quota, budget, access, and provisioning approval remained open; subsequent decisions are recorded above |
+| 17 November 2026, after scoped approval | Empty, disabled dev Flex bootstrap applied; scoped grants and configuration verified | No code or sync execution; actual quota still unknown and blocks code deployment |
+| 19 November 2026, read-only browser investigation | Actual West US quota 512,000 MB; usage reported within limits; PR/CI evidence inspected | Missing quota evidence resolved; refresh before deployment; PR review, CI access, independent approvers, and deployment approval remain open |
+| 20 November 2026, browser follow-up | New 12-hour window reconfirmed the quota and within-limits usage | CI private-settings inspection blocked by project sign-in/navigation; no deployment or permission changes |
+| 26 December 2026, read-only preflight | Resolved sign-in blocker, verified pipeline authorization and assigned Azure role, reproduced/fixed guard shape locally, and previewed dev-only stage selection | Required PR review, named independent approver, fresh quota, and separate run approval still open |
+| Next, after remaining preflight and separate scoped approval | Disabled dev code deployment, then separately approved bounded workload/recovery validation | Fresh quota/headroom, CI identity/named approvers, exact approved main-run artifact, scoped stage selection, approved inputs/limits, and recovery plan |
 | Only after successful dev evidence | Production migration and controlled cutover | Explicit production approval, same approved CI artifact, source isolation/drain, and rollback readiness |
 | After cutover | Observation and eventual source cleanup | Owner-approved retention window and separate cleanup approval |
 
@@ -624,7 +827,7 @@ dependent implementation phases.
 |---|---|
 | Hosting and topology | Side-by-side Flex replacements in existing RGs / West US; confirm quota, names, capacity, and cost |
 | Durable storage and cutover | Prefer draining the source and using isolated replacement state; confirm actual active instances, storage configuration, and drain duration |
-| Provisioning | Choose narrowly scoped IaC or an approved repeatable migration runbook; retain a reproducible final configuration |
+| Provisioning | Dev bootstrap uses the approved Bicep and execution record above; production configuration still requires its own scope/approval; retain reproducible configuration |
 | SDK and dependencies | Pinned selections and actual local host verification recorded above; real Flex-host and representative dev compatibility remain approval prerequisites |
 | Operational ownership | Assign production approver and migration/rollback owner; approve the gate sheet, baseline, numeric abort limits, observation duration, and retention window before cutover |
 | Cosmos recovery | Periodic backup observed: 240-minute interval, dev 8-hour/prod 24-hour retention; confirm restore permissions/objectives, secure document inventory, and rehearsed selective repair without assuming PITR or overwriting concurrent writes |
