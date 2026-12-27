@@ -10,7 +10,7 @@
 
 - **Deadline**: 10 November 2026
 - **Live Azure assessment**: 8 November 2026; read-only refreshes on 10, 17, 19, and 20 November and 26 December 2026
-- **Spec updated**: 26 December 2026 (local time; verification timestamps below are UTC)
+- **Spec updated**: 27 December 2026 (local time; verification timestamps below are UTC)
 - **Runway**: The support deadline has passed; both source apps still use .NET 8.
   Treat unsupported-runtime exposure as urgent without bypassing rollout gates.
 - **Affected subscription**: `e1a26719-3504-42e4-bc8c-05aa63259e4b` (Visual Studio Enterprise Subscription)
@@ -18,16 +18,16 @@
   [PR #166](https://github.com/thrustCoder/gamer-uncle/pull/166) on 17 November 2026
   (merge commit `f0450e30cc5599b14bea45b41185b7f6b1ba31be`). Actual local host verification,
   Azure DevOps server-side preview, and a read-only preflight refresh have completed.
-  Dev provisioning configuration was committed and pushed in
-  `33e743ce25bf5225f5c940be82f8d561b049d71a` and is under review in
-  [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167).
+  Dev provisioning configuration and the deployment-guard fix merged in
+  [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167) on 27 December 2026
+  (merge commit `d0333c1e844a8ec2f822e11f2fae8c9c823fa1b0`).
   The user subsequently approved and completed only the empty, disabled dev bootstrap
   described below: the app/plan/storage and four scoped grants are provisioned.
   The November Azure Portal diagnostic reported a West US Flex quota of 512,000 MB
   with usage within limits; refresh immediately before the first approved run.
   Azure DevOps pipeline authorization and the CI principal's dev ARM role are confirmed.
-  The deployment-guard fix is local; required PR review, an eligible independent approver,
-  an approved main-branch run, and real dev workload validation remain pending.
+  The single-operator approval change must reach `main` before it applies to a run.
+  A fresh quota check, a scoped main-branch run, and real dev workload validation remain pending.
   Further provisioning/access changes, code deployment, sync execution, and cutover remain
   separately gated.
 
@@ -386,10 +386,10 @@ That run checked out `refs/pull/167/merge`; its Functions deployment/evidence st
 This is CI build evidence, **not an approved deployable main-branch run**. Do not substitute its
 hash, or the earlier local ZIP hash, for the output of the later approved deployment run.
 
-The pipeline still defaults both Functions deployment opt-ins to `false`; the target app and
-`functionsMigrationApprovers` default to `__REQUIRED__`. Self-approval is disabled.
-Effective access through `gamer-uncle-dev-sc`, eligible named independent approvers, and the
-deployment-run artifact/hash still need confirmation. Public CI logs were readable without an
+At that time both Functions deployment opt-ins defaulted to `false`, the target app and
+`functionsMigrationApprovers` defaulted to `__REQUIRED__`, and self-approval was disabled.
+Effective access through `gamer-uncle-dev-sc`, eligible approvers, and the deployment-run
+artifact/hash still needed confirmation. Public CI logs were readable without an
 Azure DevOps sign-in; that does not establish permission to inspect service connections or deploy.
 Subsequent user-completed sign-in handoffs repeatedly returned to the Azure DevOps account/profile
 page; the requested project did not expose signed-in project settings. Browser inspection of the
@@ -410,8 +410,8 @@ remain a subsequent gate; production provisioning/cutover remains separate.
 - **Azure DevOps access:** The correct signed-in account reached Project settings from the
   organization home and remained signed in on pipeline `2` after refresh. The pipeline
   `thrustCoder.gamer-uncle` is authorized to use `gamer-uncle-dev-sc`. The project overview
-  displayed one member, and the service connection has no checks of its own. No eligible
-  independent manual approver has been confirmed; retain the pipeline's no-self-approval rule.
+  displayed one member, and the service connection has no checks of its own. No other
+  eligible manual approver had been confirmed at that point.
 - **Azure access and app state:** The enabled federated CI principal has an unconditional
   `Contributor` assignment on `gamer-uncle-dev-rg`. This confirms its assigned ARM role, not a
   successful federated OneDeploy. Do not infer live deployment or storage data-plane access
@@ -426,18 +426,29 @@ remain a subsequent gate; production provisioning/cutover remains separate.
 - **First run scope:** The Azure DevOps stage picker accepted a draft with only `DevBuild`,
   `DevTest`, and `DevDeployFunctions` selected. The draft was discarded without queueing.
   Pin the reviewed `main` commit containing the fix. Opt into dev only, use
-  `gamer-uncle-dev-function-flex` and the confirmed independent approver, explicitly exclude
+  `gamer-uncle-dev-function-flex` and the named operator, explicitly exclude
   every other stage, and require approval against the current run's Functions ZIP hash.
   This scope is for disabled code deployment only. `FunctionsValidationDev` depends on
   `FunctionalTestsDev`, which depends on the dev API deployment; the dev-only run must not
   be used for same-run production promotion. Resolve that dependency before planning promotion.
-- **Remaining before queue:** Publish the local fix and evidence and satisfy the required
-  review on [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167).
+- **At that preflight:** The guard fix and evidence were still awaiting merge in
+  [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167).
   A normal merge into `main` can trigger API, mobile, and alert deployments;
   review that scope separately rather than treating merge as a Functions-only action.
-  Confirm the independent approver and refresh the West US quota in the Flex diagnostic close
-  to the approved run. `Microsoft.Quota` was still unregistered; it was not changed. No run,
+  Refresh the West US quota in the Flex diagnostic close to the approved run.
+  `Microsoft.Quota` was still unregistered; it was not changed. No run,
   deployment, access change, or sync was performed.
+
+#### Single-operator approval policy: 27 December 2026
+
+The named Azure DevOps operator may queue and manually approve their own run at all three
+Functions migration gates: dev code deployment, dev evidence review, and production code
+deployment. This is a recorded operator decision at each gate, not independent review or
+automatic approval. Keep explicit named approvers, reject on timeout, default-off deployment
+opt-ins, and all existing run, artifact, environment, and evidence checks. This change
+does not modify GitHub review protections or Azure DevOps resource-level checks and does
+not authorize workloads, live-data writes, or cutover. Use a reviewed `main` revision
+containing this policy and record the run, artifact hash, and decision at each gate.
 
 ---
 
@@ -753,9 +764,9 @@ Closure follows operational evidence, not merely a deployment-task success or ad
 
 ## Target Schedule and Approval Gates
 
-As of 26 December, the approved empty dev bootstrap remains intact, historical quota/usage
+As of 27 December, the approved empty dev bootstrap remains intact, historical quota/usage
 evidence is on record, and the CI connection's Azure DevOps authorization and role have been checked.
-The guard fix remains local. Code deployment, real dev validation, and cutover have not started.
+The guard fix is merged. Code deployment, real dev validation, and cutover have not started.
 The support deadline has passed. Record a revised migration ETA and explicit risk ownership after resolving the
 remaining resource, cost, access, and
 recovery gates; no production completion date is established by the current evidence.
@@ -768,6 +779,7 @@ recovery gates; no production completion date is established by the current evid
 | 19 November 2026, read-only browser investigation | Actual West US quota 512,000 MB; usage reported within limits; PR/CI evidence inspected | Missing quota evidence resolved; refresh before deployment; PR review, CI access, independent approvers, and deployment approval remain open |
 | 20 November 2026, browser follow-up | New 12-hour window reconfirmed the quota and within-limits usage | CI private-settings inspection blocked by project sign-in/navigation; no deployment or permission changes |
 | 26 December 2026, read-only preflight | Resolved sign-in blocker, verified pipeline authorization and assigned Azure role, reproduced/fixed guard shape locally, and previewed dev-only stage selection | Required PR review, named independent approver, fresh quota, and separate run approval still open |
+| 27 December 2026 | PR #167 merged; operator authorized self-approval at the three Functions migration gates | Still requires the reviewed policy on `main`, fresh quota, dev-only stage selection, and a manual decision on the run's artifact |
 | Next, after remaining preflight and separate scoped approval | Disabled dev code deployment, then separately approved bounded workload/recovery validation | Fresh quota/headroom, CI identity/named approvers, exact approved main-run artifact, scoped stage selection, approved inputs/limits, and recovery plan |
 | Only after successful dev evidence | Production migration and controlled cutover | Explicit production approval, same approved CI artifact, source isolation/drain, and rollback readiness |
 | After cutover | Observation and eventual source cleanup | Owner-approved retention window and separate cleanup approval |
