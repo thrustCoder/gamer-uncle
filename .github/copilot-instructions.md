@@ -499,6 +499,7 @@ The mobile app ships iOS and Android from the same commit using a single shared 
 - **Release verification**: Run `npm test -- --runInBand` from `apps/mobile` and confirm `versionConsistency.test.ts` passes before creating a store build. Historical analytics rows, compatibility policy values, generated web bundles, and dependency versions are not release-version references and must not be mechanically rewritten.
 
 ## Pull Request Conventions
+- **Branch version**: Increment the SemVer in the branch name for each new PR (for example, `users/rajsin/v4.0.9` to `users/rajsin/v4.0.10`). Do not bump app or binary versions just to match the branch; update them separately when needed for a release.
 - **PR title prefix**: Always prefix the PR title with the version indicator extracted from the branch name. For example, if the branch is `users/rajsin/v3.5.8`, the PR title should start with `v3.5.8 - `.
 - **GitHub account**: Always create PRs using the `thrustCoder` GitHub account. If `gh auth status` shows a different active account, run `gh auth switch --user thrustCoder` before creating the PR.
 

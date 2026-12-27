@@ -188,8 +188,10 @@ Azure identity, not the pipeline identity.
 
 The Azure DevOps run dialog allowed a draft containing only Dev Build, Dev Test,
 and Approved Dev Flex Code Deployment. It was discarded without queueing.
-Before any run, publish and review the fix, confirm an independent approver, refresh
-the West US quota in the Flex diagnostic, and obtain approval for the exact `main`
-revision and dev-only stage selection. Confirm the artifact hash at the manual gate.
+The guard fix merged in PR #167 on 27 December. The subsequent single-operator
+policy allows the named operator to queue and manually approve the same run at
+each Functions migration gate. Before queueing, confirm that the reviewed `main`
+revision contains the policy, refresh the West US quota in the Flex diagnostic,
+and verify the dev-only stage selection. Confirm the artifact hash at the manual gate.
 Do not reuse this scoped run for production promotion. No code deployment, access
 change, sync, or source/production change occurred.
