@@ -34,45 +34,15 @@ jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter', () => {
   };
 });
 
-// Mock react-native-webrtc
-const mockPeerConnection = {
-  createOffer: jest.fn(() => Promise.resolve({ type: 'offer', sdp: 'mock-sdp' })),
-  setLocalDescription: jest.fn(() => Promise.resolve()),
-  setRemoteDescription: jest.fn(() => Promise.resolve()),
-  addTrack: jest.fn(),
-  close: jest.fn(),
-  onicecandidate: null,
-  ontrack: null,
-};
-
-jest.mock('react-native-webrtc', () => ({
-  mediaDevices: {
-    getUserMedia: jest.fn(() => Promise.resolve({
-      id: 'mock-stream',
-      active: true,
-      getTracks: () => [],
-    })),
-  },
-  RTCPeerConnection: jest.fn(() => mockPeerConnection),
-  RTCSessionDescription: jest.fn(),
-  RTCIceCandidate: jest.fn(),
-  MediaStream: jest.fn(),
-}));
-
 // Mock axios
-const mockAxiosPost = jest.fn();
-const mockAxiosDelete = jest.fn();
-const mockAxiosIsError = jest.fn();
-
 jest.mock('axios', () => ({
   create: jest.fn(() => ({
-    post: mockAxiosPost,
-    delete: mockAxiosDelete,
+    post: jest.fn(),
     defaults: {
       baseURL: 'http://localhost:5001/api/',
     },
   })),
-  isAxiosError: (error: any) => mockAxiosIsError(error),
+  isAxiosError: jest.fn(),
 }));
 
 // Import the hook after mocking dependencies  
@@ -87,21 +57,6 @@ describe('useVoiceSession Hook', () => {
     jest.clearAllTimers();
     // Ensure fake timers are active for each test
     jest.useFakeTimers();
-    
-    // Reset to default successful response
-    mockAxiosPost.mockResolvedValue({ 
-      data: { 
-        SessionId: 'test-session-123',
-        WebRtcToken: 'test-token',
-        FoundryConnectionUrl: 'wss://test-foundry.com',
-        ExpiresAt: new Date(Date.now() + 3600000).toISOString(),
-        ConversationId: 'test-conversation-456',
-        InitialResponse: 'Hello! How can I help you with board games today?'
-      } 
-    });
-    mockAxiosDelete.mockResolvedValue({});
-    // Make isAxiosError check if error has response property
-    mockAxiosIsError.mockImplementation((error: any) => error && error.response !== undefined);
   });
 
   afterEach(() => {
@@ -115,23 +70,15 @@ describe('useVoiceSession Hook', () => {
     it('should initialize with correct default state', () => {
       const { result } = renderHook(() => useVoiceSession());
 
-      expect(result.current.isActive).toBe(false);
-      expect(result.current.isConnecting).toBe(false);
       expect(result.current.isRecording).toBe(false);
       expect(result.current.error).toBe(null);
-      expect(result.current.sessionId).toBe(null);
-      // isSupported should be true in test environment with mocks
-      expect(result.current.isSupported).toBe(true);
     });
 
     it('should provide all required functions', () => {
       const { result } = renderHook(() => useVoiceSession());
 
-      expect(typeof result.current.startVoiceSession).toBe('function');
-      expect(typeof result.current.stopVoiceSession).toBe('function');
       expect(typeof result.current.setRecording).toBe('function');
       expect(typeof result.current.clearError).toBe('function');
-      expect(typeof result.current.retryVoiceSession).toBe('function');
     });
   });
 
@@ -149,67 +96,6 @@ describe('useVoiceSession Hook', () => {
     });
   });
 
-  describe('Voice Session Management', () => {
-    it('should handle voice session lifecycle', async () => {
-      const { result } = renderHook(() => useVoiceSession());
-
-      // Test stopping session (should not throw even when no session is active)
-      await act(async () => {
-        await result.current.stopVoiceSession();
-      });
-
-      expect(result.current.isActive).toBe(false);
-      expect(result.current.isRecording).toBe(false);
-    });
-
-    it('should handle recording state changes', () => {
-      const { result } = renderHook(() => useVoiceSession());
-
-      // Test that setRecording function exists and is callable
-      // We don't actually call it with true to avoid triggering async operations
-      expect(typeof result.current.setRecording).toBe('function');
-      
-      // State should be consistent initially
-      expect(result.current.isRecording).toBe(false); // No active stream, so recording is false
-    });
-  });
-
-  describe('Environment Configuration', () => {
-    it('should be importable and instantiable', () => {
-      // Basic smoke test to ensure the hook can be created
-      const { result } = renderHook(() => useVoiceSession());
-      
-      expect(result.current).toBeDefined();
-      expect(result.current.isActive).toBeDefined();
-      expect(result.current.startVoiceSession).toBeDefined();
-    });
-  });
-
-  describe('Retry Mechanism', () => {
-    it('should provide retry functionality', () => {
-      const { result } = renderHook(() => useVoiceSession());
-
-      expect(typeof result.current.retryVoiceSession).toBe('function');
-      
-      // Test that retry doesn't crash when called
-      act(() => {
-        result.current.retryVoiceSession({ 
-          Query: "Test voice query",
-          ConversationId: "test-conversation-123" 
-        });
-      });
-    });
-  });
-
-  describe('WebRTC Support Detection', () => {
-    it('should detect WebRTC support', () => {
-      const { result } = renderHook(() => useVoiceSession());
-
-      // Should detect support when mocks are available
-      expect(result.current.isSupported).toBe(true);
-    });
-  });
-
   describe('Conversation ID Handling', () => {
     it('should accept and pass conversationId parameter to hook', () => {
       const mockCallback = jest.fn();
@@ -219,7 +105,7 @@ describe('useVoiceSession Hook', () => {
       
       // The hook should be initialized successfully with the conversationId
       expect(result.current).toBeDefined();
-      expect(result.current.isActive).toBe(false);
+      expect(result.current.isRecording).toBe(false);
     });
 
     it('should maintain conversation context across multiple calls', () => {
@@ -238,7 +124,7 @@ describe('useVoiceSession Hook', () => {
       rerender(testConversationId);
       
       expect(result.current).toBeDefined();
-      expect(result.current.isActive).toBe(false);
+      expect(result.current.isRecording).toBe(false);
     });
   });
 
@@ -281,7 +167,7 @@ describe('useVoiceSession Hook', () => {
       
       // The hook should be initialized successfully with the safety config
       expect(result.current).toBeDefined();
-      expect(result.current.isActive).toBe(false);
+      expect(result.current.isRecording).toBe(false);
     });
 
     it('should work without safety configuration (backward compatibility)', () => {
@@ -291,7 +177,7 @@ describe('useVoiceSession Hook', () => {
       const { result } = renderHook(() => useVoiceSession(mockCallback, null));
       
       expect(result.current).toBeDefined();
-      expect(result.current.isActive).toBe(false);
+      expect(result.current.isRecording).toBe(false);
     });
 
     it('should work with partial safety configuration', () => {
@@ -450,130 +336,6 @@ describe('useVoiceSession Hook', () => {
     });
   });
 
-  describe('Network Error Handling', () => {
-    it('should handle session creation failures', async () => {
-      mockAxiosPost.mockRejectedValueOnce(new Error('Network error'));
-      
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test query',
-        });
-      });
-      
-      // Should set error state
-      expect(result.current.error).toBeTruthy();
-      expect(result.current.error).toContain('Failed to start voice session');
-    });
-
-    it('should handle 429 rate limit errors specifically', async () => {
-      const error: any = new Error('Rate limited');
-      error.response = { status: 429 };
-      
-      mockAxiosPost.mockRejectedValue(error);
-      
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test query',
-        });
-      });
-      
-      // Run pending timers to allow error handling to complete
-      await act(async () => {
-        jest.runAllTimers();
-      });
-      
-      // Should show rate limit specific message
-      expect(result.current.error).toContain('Too many requests');
-    });
-
-    it('should handle 500 server errors', async () => {
-      const error: any = new Error('Server error');
-      error.response = { status: 500 };
-      
-      mockAxiosPost.mockRejectedValue(error);
-      
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test query',
-        });
-      });
-      
-      // Run pending timers to allow error handling to complete
-      await act(async () => {
-        jest.runAllTimers();
-      });
-      
-      expect(result.current.error).toContain('temporarily unavailable');
-    });
-
-    it('should handle 404 not found errors', async () => {
-      const error: any = new Error('Not found');
-      error.response = { status: 404 };
-      
-      mockAxiosPost.mockRejectedValue(error);
-      
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test query',
-        });
-      });
-      
-      // Run pending timers to allow error handling to complete
-      await act(async () => {
-        jest.runAllTimers();
-      });
-      
-      expect(result.current.error).toContain('not available');
-    });
-  });
-
-  describe('WebRTC Permission Handling', () => {
-    it('should handle microphone access denied', async () => {
-      const mediaDevices = require('react-native-webrtc').mediaDevices;
-      mediaDevices.getUserMedia.mockRejectedValueOnce(new Error('Permission denied'));
-      
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test query',
-        });
-      });
-      
-      // Should set error about microphone permissions
-      expect(result.current.error).toBeTruthy();
-    });
-
-    it('should request permissions on first use', async () => {
-      const mediaDevices = require('react-native-webrtc').mediaDevices;
-      const getUserMediaSpy = jest.spyOn(mediaDevices, 'getUserMedia');
-      
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test query',
-        });
-      });
-      
-      // Should have requested audio permissions
-      expect(getUserMediaSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          audio: expect.any(Object),
-          video: false,
-        })
-      );
-    });
-  });
-
   describe('Recording State Consistency', () => {
     it('should maintain consistent state after errors', async () => {
       const { result } = renderHook(() => useVoiceSession());
@@ -581,38 +343,7 @@ describe('useVoiceSession Hook', () => {
       // Verify initial state is consistent without triggering setRecording
       // setRecording(false) when not recording triggers async operations that throw
       // So we just verify the state is correct initially
-      expect(result.current.isActive).toBe(false);
-      expect(result.current.isConnecting).toBe(false);
       expect(result.current.isRecording).toBe(false);
-    });
-
-    it('should cleanup resources on stop', async () => {
-      const { result } = renderHook(() => useVoiceSession());
-      
-      await act(async () => {
-        await result.current.stopVoiceSession();
-      });
-      
-      expect(result.current.isActive).toBe(false);
-      expect(result.current.sessionId).toBe(null);
-    });
-  });
-
-  describe('Parallel Processing Optimization', () => {
-    it('should start session with parallel operations', async () => {
-      const { result } = renderHook(() => useVoiceSession());
-      
-      const startTime = Date.now();
-      
-      await act(async () => {
-        await result.current.startVoiceSession({
-          Query: 'Test optimized query',
-        });
-      });
-      
-      // Parallel processing should be faster than sequential
-      // (This is hard to test precisely, but we verify it doesn't error)
-      expect(result.current).toBeDefined();
     });
   });
 });

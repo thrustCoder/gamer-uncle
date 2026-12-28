@@ -39,7 +39,7 @@ For local development, use .NET user secrets:
 cd services/api
 
 # Set development key
-dotnet user-secrets set "AzureSpeech:Key" "your-dev-key-here"
+dotnet user-secrets set "AzureSpeech:ApiKey" "your-dev-key-here"
 
 # View all secrets
 dotnet user-secrets list

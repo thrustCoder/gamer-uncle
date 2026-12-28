@@ -48,25 +48,6 @@ jest.mock('@react-native-voice/voice', () => ({
   },
 }));
 
-// Mock react-native-webrtc
-jest.mock('react-native-webrtc', () => ({
-  mediaDevices: {
-    getUserMedia: jest.fn(() => Promise.resolve({
-      id: 'mock-stream',
-      active: true,
-      getTracks: () => [{
-        stop: jest.fn(),
-        kind: 'audio',
-        enabled: true,
-      }],
-    })),
-  },
-  RTCPeerConnection: jest.fn(),
-  RTCSessionDescription: jest.fn(),
-  RTCIceCandidate: jest.fn(),
-  MediaStream: jest.fn(),
-}));
-
 // Setup React Native Testing Library
 import '@testing-library/jest-native/extend-expect';
 
@@ -226,6 +207,8 @@ try {
 // Mock expo-av
 jest.mock('expo-av', () => ({
   Audio: {
+    getPermissionsAsync: jest.fn().mockResolvedValue({ status: 'undetermined', granted: false }),
+    requestPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted', granted: true }),
     Sound: {
       createAsync: jest.fn().mockResolvedValue({
         sound: {

@@ -1,6 +1,6 @@
 # Model & Agent Usage Inventory
 
-> **Last Updated**: January 8, 2026 (Dev updated to use gpt-4.1-mini)
+> **Last Updated**: December 27, 2026 (Removed the retired `gpt-realtime` deployment; voice uses Azure AI Speech)
 
 This document provides an inventory of all Azure AI models and agents used across development and production environments.
 
@@ -11,7 +11,7 @@ This document provides an inventory of all Azure AI models and agents used acros
 | Environment | Model Deployments | AI Agents |
 |-------------|-------------------|-----------|
 | Development | 2 | 2 |
-| Production | 3 | 2 |
+| Production | 2 | 2 |
 
 ---
 
@@ -51,7 +51,6 @@ This document provides an inventory of all Azure AI models and agents used acros
 |-----------------|-------|---------|---------|
 | `gpt-4.1` | gpt-4.1 | 2025-04-14 | High-quality response generation |
 | `gpt-4.1-mini` | gpt-4.1-mini | 2025-04-14 | Fast criteria extraction (A3 optimization) |
-| `gpt-realtime` | gpt-realtime | 2025-08-28 | WebRTC voice conversations |
 
 ### AI Agents
 
@@ -97,13 +96,17 @@ This document provides an inventory of all Azure AI models and agents used acros
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│                      WebRTC Voice Flow                          │
+│                          Voice Flow                             │
 ├─────────────────────────────────────────────────────────────────┤
-│  User Voice Input                                               │
+│  Recorded audio → POST /api/voice/process                       │
 │      ↓                                                          │
-│  gpt-realtime model (WebSocket connection)                      │
+│  Azure AI Speech (speech-to-text)                               │
 │      ↓                                                          │
-│  Real-time voice response                                       │
+│  Same agents as the text chat flow                              │
+│      ↓                                                          │
+│  Azure AI Speech (text-to-speech)                               │
+│      ↓                                                          │
+│  Text + audio response                                          │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -113,7 +116,7 @@ This document provides an inventory of all Azure AI models and agents used acros
 
 1. **A3 Optimization**: Both dev and production now use `gpt-4.1-mini` for criteria extraction, saving 1-2 seconds per query.
 
-2. **WebRTC Voice**: Uses model deployment directly (`gpt-realtime`), not an AI agent. Only available in production.
+2. **Voice**: Uses Azure AI Speech for STT and TTS with the same agents as text chat. No realtime model is deployed.
 
 3. **Cost Considerations**: `gpt-4.1-mini` is cheaper and faster than `gpt-4.1` for simple tasks like JSON extraction.
 

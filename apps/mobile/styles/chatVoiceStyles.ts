@@ -32,21 +32,6 @@ export const chatVoiceStyles = StyleSheet.create({
     flex: 1,
   },
 
-  // Inline stop button
-  inlineStopButton: {
-    backgroundColor: Colors.themeGreenMedium,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginLeft: 8,
-  },
-
-  inlineStopButtonText: {
-    color: 'white',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  
   // Microphone button (matches send button size)
   micButton: {
     backgroundColor: Colors.themeGreenMedium,
@@ -113,14 +98,6 @@ export const chatVoiceStyles = StyleSheet.create({
     paddingVertical: 2,
   },
   
-  // Disabled state
-  micButtonDisabled: {
-    backgroundColor: Colors.grayDisabled,
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-
   // Error state
   micButtonError: {
     backgroundColor: Colors.timerRed,

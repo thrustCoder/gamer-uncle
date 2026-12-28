@@ -20,7 +20,6 @@
         "CFBundleDisplayName": "Gamer Uncle",
         "UILaunchStoryboardName": "SplashScreen",
         "NSMicrophoneUsageDescription": "This app uses the microphone for voice chat functionality to enhance your gaming experience.",
-        "NSCameraUsageDescription": "This app includes WebRTC capabilities for future video features. Currently, only voice chat is enabled.",
         "NSPhotoLibraryUsageDescription": "This app may access your photo library to allow you to share images related to board games and gaming discussions.",
         "NSSpeechRecognitionUsageDescription": "This app uses speech recognition to convert your voice messages into text for an enhanced chat experience with AI-powered game recommendations.",
         "ITSAppUsesNonExemptEncryption": false
@@ -34,7 +33,10 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "permissions": []
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,7 +44,6 @@
     "plugins": [
       "expo-dev-client",
       "expo-asset",
-      "@config-plugins/react-native-webrtc",
       "./plugins/ios-build-fixes",
       "./plugins/android-build-fixes"
     ],

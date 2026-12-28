@@ -77,11 +77,9 @@ Custom telemetry events emitted by the API (e.g. `AgentRequest.Started`/`WithRAG
   ```
 
 ### Voice Functionality Configuration
-- **Azure OpenAI API Key Required**: Voice functionality requires `VoiceService:AzureOpenAIKey` configuration
-- **WebSocket Authentication**: React Native cannot send Authorization headers, so API key must be in query parameters
-- **Environment Variable**: Set `AZURE_OPENAI_API_KEY` environment variable for local development
-- **Configuration File**: Update `appsettings.Development.json` with actual API key (not placeholder)
-- **Root Cause of 401 Errors**: Missing or incorrectly configured Azure OpenAI API key for WebSocket authentication
+- **Pipeline**: The app records audio and posts it to `POST /api/voice/process`; the API runs Azure AI Speech STT → AI agents → Azure AI Speech TTS. There is no Azure OpenAI realtime model, WebSocket, or WebRTC path.
+- **Speech key**: `AzureSpeech:ApiKey` if set (local development, via user secrets), otherwise read from Key Vault using `AzureSpeech:KeyVaultUri` and `AzureSpeech:KeySecretName`.
+- **Region**: `AzureSpeech:Region` is required.
 
 ### Backend API Backward Compatibility (CRITICAL)
 Real users may be running older versions of the mobile app at any time. A backend API change that breaks an older client is **catastrophic**. All backend API changes MUST be backward compatible with every client version **at or above** the `MinVersion` defined in `AppVersionPolicy` (see `appsettings.json` → `AppVersionPolicy:MinVersion`). Clients below `MinVersion` are force-upgraded, so breaking them is acceptable.
@@ -131,10 +129,9 @@ dotnet test services/tests/functional/  # API functional tests
 ### API Server Management (CRITICAL)
 - **ALWAYS start API server in separate PowerShell window**: Use `Start-Process PowerShell` command
 - **Never run commands in the same terminal as the API server**: This will interrupt and shut down the server
-- **Environment variables must be set in the server window**: Include `$env:AZURE_OPENAI_API_KEY` in the server start command
 - **Example correct server start**:
   ```powershell
-  Start-Process PowerShell -ArgumentList "-NoExit", "-Command", "cd 'C:\Users\rajsin\r\Code\gamer-uncle'; `$env:AZURE_OPENAI_API_KEY='your_key_here'; dotnet run --project services/api/GamerUncle.Api.csproj --urls 'http://localhost:5001'"
+  Start-Process PowerShell -ArgumentList "-NoExit", "-Command", "cd 'C:\Users\rajsin\r\Code\gamer-uncle'; dotnet run --project services/api/GamerUncle.Api.csproj --urls 'http://localhost:5001'"
   ```
 
 ### Critical Directory Navigation
@@ -393,7 +390,7 @@ On **Windows**, the local API server is started for local development.
    ```powershell
    Start-Process PowerShell -ArgumentList "-NoExit", "-Command", "Set-Location 'C:\Users\rajsin\r\Code\gamer-uncle\apps\mobile'; npx expo start --clear"
    ```
-   - **Physical iPhone with a dev build (custom native modules — WebRTC/voice)**: The app is NOT Expo Go compatible, so use the `--dev-client` flag so the QR opens the installed dev build instead of Expo Go:
+   - **Physical iPhone with a dev build (custom native modules — voice)**: The app is NOT Expo Go compatible, so use the `--dev-client` flag so the QR opens the installed dev build instead of Expo Go:
      ```powershell
      Start-Process PowerShell -ArgumentList "-NoExit", "-Command", "Set-Location 'C:\Users\rajsin\r\Code\gamer-uncle\apps\mobile'; npx expo start --dev-client --clear"
      ```
@@ -428,7 +425,7 @@ On **Windows**, the local API server is started for local development.
        # (generates android/) and takes several minutes; subsequent runs are fast.
        Start-Process PowerShell -ArgumentList "-NoExit", "-Command", "Set-Location 'C:\Users\rajsin\r\Code\gamer-uncle\apps\mobile'; npx expo run:android"
        ```
-       `expo run:android` handles install + Metro + connect itself, so when you take this branch you can SKIP steps 7b–7e below. Requires a JDK 17 and the Android SDK (emulator already working). The app's native modules (WebRTC, voice) are why a dev build — not Expo Go — is mandatory.
+       `expo run:android` handles install + Metro + connect itself, so when you take this branch you can SKIP steps 7b–7e below. Requires a JDK 17 and the Android SDK (emulator already working). The app's native modules (e.g. voice) are why a dev build — not Expo Go — is mandatory.
      - **If `Usable dev build: True`**, the existing APK is fine; continue with 7b–7e to (re)connect it to Metro.
 
    **7b. PREFER starting Metro in localhost mode for emulators.** LAN mode (plain `npx expo start`) advertises the host LAN IP; the emulator can still fetch the bundle through the reverse tunnel (so the app shows current code), but the Fast Refresh / reload websocket never stays attached — pressing **`r`** then prints "No apps connected" and nothing live-reloads. Starting Metro with `--localhost` makes BOTH the bundle and the reload websocket use `localhost:8081`, matching the tunnel:
