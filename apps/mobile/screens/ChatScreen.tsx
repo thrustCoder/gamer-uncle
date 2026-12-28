@@ -173,8 +173,7 @@ export default function ChatScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [showVoiceInstructions, setShowVoiceInstructions] = useState(true);
   const [permissionStatus, setPermissionStatus] = useState<PermissionStatus>({
-    microphone: 'undetermined',
-    camera: 'undetermined'
+    microphone: 'undetermined'
   });
 
   // Rating prompt state
@@ -509,7 +508,7 @@ export default function ChatScreen() {
   }, conversationId, recordingSafetyConfig, gameContextString); // Pass conversationId, safety config, and game context
   
   // Extract voice properties
-  const { isActive: isVoiceActive, isConnecting: isVoiceConnecting, isRecording, error: voiceError, isSupported: isVoiceSupported, setRecording, stopAudioPlayback, pauseAudioPlayback, resumeAudioPlayback, isAudioPaused, clearError: clearVoiceError, startVoiceSession, stopVoiceSession } = voiceSession;
+  const { isRecording, error: voiceError, setRecording, stopAudioPlayback, pauseAudioPlayback, resumeAudioPlayback, isAudioPaused, clearError: clearVoiceError } = voiceSession;
 
   // Animation for mic button
   const micScale = useRef(new Animated.Value(1)).current;
@@ -660,14 +659,12 @@ export default function ChatScreen() {
     }
   }, [voiceUXMode, pulseAnim]);
 
-  // Auto-return to default mode when voice session becomes inactive
-  // Only reset from 'processing' mode, not from 'recording-mode' or 'active-recording'
+  // Leave 'processing' mode straight away; the chat bubbles show progress
   useEffect(() => {
-    if (voiceUXMode === 'processing' && !isVoiceActive && !isVoiceConnecting) {
-      console.log('🔄 [CHAT] Voice session ended - returning to default mode');
+    if (voiceUXMode === 'processing') {
       setVoiceUXMode('default');
     }
-  }, [isVoiceActive, isVoiceConnecting, voiceUXMode]);
+  }, [voiceUXMode]);
 
   // Monitor isRecording - if it becomes false while in active-recording mode, reset to default
   // This handles cases where recording fails to start (e.g., permission denied)
@@ -772,7 +769,6 @@ export default function ChatScreen() {
         console.log('🎤 [CHAT] Permission granted, new status:', newStatus);
       }
       
-      // Voice recording works directly without needing to start a session
       // The audio processing happens when user stops recording
       setShowVoiceInstructions(false);
     } catch (error) {
@@ -784,19 +780,11 @@ export default function ChatScreen() {
     }
   };
 
-  const handleStopVoice = async () => {
-    try {
-      await stopVoiceSession();
-    } catch (error) {
-      console.error('Failed to stop voice session:', error);
-    }
-  };
-
   // Press and hold state management - UPDATED CODE v2
   // New tap-to-start/tap-to-stop voice functionality with TTS pause/play
   const handleMicButtonPress = async () => {
     console.log('🎤 [CHAT] Mic button pressed - Current UX mode:', voiceUXMode);
-    console.log('🎤 [CHAT] Current voice state:', { isVoiceActive, isRecording, isVoiceConnecting });
+    console.log('🎤 [CHAT] Current voice state:', { isRecording });
     
     // Animate button press
     Animated.sequence([
@@ -895,10 +883,6 @@ export default function ChatScreen() {
 
   // Get microphone button style based on new UX states
   const getMicButtonStyle = () => {
-    if (!isVoiceSupported) {
-      return [voiceStyles.micButton, voiceStyles.micButtonDisabled];
-    }
-    
     // Red state: Active recording
     if (voiceUXMode === 'active-recording') {
       console.log('🔴 [CHAT] Button RED - Active recording mode');
@@ -923,10 +907,6 @@ export default function ChatScreen() {
       return voiceStyles.micButton;
     }
     
-    if (isVoiceConnecting) {
-      return [voiceStyles.micButton, voiceStyles.micButtonConnecting];
-    }
-    
     // Add simulator styling in development
     if (EnvironmentDetection.shouldUseMockVoice()) {
       return [voiceStyles.micButton, voiceStyles.micButtonSimulator];
@@ -943,13 +923,10 @@ export default function ChatScreen() {
   // Debug effect to log component render state
   useEffect(() => {
     console.log('🔍 [CHAT-RENDER] Component rendered with voice state:', {
-      isVoiceActive,
       isRecording,
-      isVoiceConnecting,
-      isVoiceSupported,
       voiceUXMode
     });
-  }, [isVoiceActive, isRecording, isVoiceConnecting, isVoiceSupported, voiceUXMode]);
+  }, [isRecording, voiceUXMode]);
 
   // Get voice status text for new UX pattern
   const getVoiceStatusText = () => {
@@ -958,7 +935,6 @@ export default function ChatScreen() {
     if (voiceUXMode === 'recording-mode') return 'Tap the mic to record';
     if (voiceUXMode === 'tts-playing') return 'Speaking... (use inline controls)';
     if (voiceUXMode === 'tts-paused') return 'Paused (use inline controls)';
-    if (isVoiceConnecting) return 'Connecting to voice service...';
     if (voiceError) return voiceError;
     return '';
   };
@@ -966,8 +942,6 @@ export default function ChatScreen() {
   // Get voice status icon
   const getVoiceStatusIcon = () => {
     if (isRecording) return '🔴';
-    if (isVoiceConnecting) return '🔄';
-    if (isVoiceActive) return '🎤';
     if (voiceError) return '⚠️';
     return '';
   };
@@ -1247,20 +1221,12 @@ export default function ChatScreen() {
             <Image source={require('../assets/images/uncle_avatar.png')} style={styles.avatar} />
           </View>
 
-          {/* Voice status indicator - only show when voice is active or there's an error */}
-          {(isVoiceActive || voiceError) && (
+          {/* Voice status indicator - only show when there's an error */}
+          {voiceError && (
             <View style={voiceStyles.voiceStatusContainer}>
               <Text style={voiceStyles.voiceStatusText}>
                 {getVoiceStatusIcon()} {getVoiceStatusText()}
               </Text>
-              {isVoiceActive && (
-                <TouchableOpacity 
-                  style={voiceStyles.inlineStopButton}
-                  onPress={handleStopVoice}
-                >
-                  <Text style={voiceStyles.inlineStopButtonText}>Stop</Text>
-                </TouchableOpacity>
-              )}
             </View>
           )}
 
@@ -1360,12 +1326,6 @@ export default function ChatScreen() {
                 
                 // For other modes (recording-mode or processing), dismiss and return to default
                 console.log('👆 [CHAT] Overlay tapped - dismissing voice mode');
-                
-                // Stop voice session if needed
-                if (voiceUXMode === 'recording-mode') {
-                  await handleStopVoice();
-                }
-                
                 setVoiceUXMode('default');
               }}
             >

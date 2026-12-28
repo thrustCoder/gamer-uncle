@@ -201,7 +201,7 @@ Voice tests require Azure Speech Service credentials configured in `appsettings.
 ```json
 {
   "AzureSpeech": {
-    "Key": "your-azure-speech-key",
+    "ApiKey": "your-azure-speech-key",
     "Region": "westus",
     "DefaultVoice": "en-US-AvaMultilingualNeural"
   }

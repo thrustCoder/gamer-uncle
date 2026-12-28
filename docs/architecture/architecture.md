@@ -22,8 +22,7 @@ This document outlines the architecture of the Gamer Uncle solution as currently
 - **Azure AI Foundry** (`gamer-uncle-{dev,prod}-foundry`, AI Services S0): Hosts the AI Agent Service and model deployments. The App Service issues agent requests that are orchestrated across:
   - **Criteria Agent** → `gpt-4.1-mini` (criteria extraction)
   - **Main Agent** → `gpt-4.1` (primary chat response)
-  - **Voice Agent** → `gpt-realtime` (real-time voice over WebRTC; prod only)
-- **Azure Speech Service** (`gamer-uncle-{dev,prod}-speech`; dev F0, prod S0): Speech-to-text (STT) for the voice flow.
+- **Azure Speech Service** (`gamer-uncle-{dev,prod}-speech`; dev F0, prod S0): Speech-to-text (STT) and text-to-speech (TTS) for the voice flow. Voice reuses the text agents above; there is no realtime voice model.
 
 ### Data & Caching
 - **Azure Cosmos DB** (`gamer-uncle-{dev,prod}-cosmos`): Stores board game documents (BGG data) used as RAG input for agent responses and updated by the BGG sync function.
@@ -47,7 +46,8 @@ This document outlines the architecture of the Gamer Uncle solution as currently
 ## Data Flow
 
 1. **Mobile App / MCP Agent** → **Azure Front Door (+ WAF)** → **App Service / MCP Server** (chat, voice, or JSON-RPC).
-2. **App Service** → **Azure AI Foundry (AI Agent Service)** for conversation-aware orchestration across the Criteria, Main, and Voice agents.
-3. **App Service** → **Cosmos DB** for RAG input; **App Service** → **Upstash Redis** for L2 caching; voice STT via **Speech Service**.
-4. **Scheduled Function** → **BGG** → **Cosmos DB** for background game-data sync.
-5. All services authenticate via **Managed Identity / Entra ID** and read secrets from **Key Vault**; telemetry flows to **Application Insights / Log Analytics**.
+2. **App Service** → **Azure AI Foundry (AI Agent Service)** for conversation-aware orchestration across the Criteria and Main agents.
+3. **App Service** → **Cosmos DB** for RAG input; **App Service** → **Upstash Redis** for L2 caching.
+4. **Voice**: the app uploads a recording to `POST /api/voice/process`; **App Service** → **Speech Service** (STT) → the same agents as text chat → **Speech Service** (TTS).
+5. **Scheduled Function** → **BGG** → **Cosmos DB** for background game-data sync.
+6. All services authenticate via **Managed Identity / Entra ID** and read secrets from **Key Vault**; telemetry flows to **Application Insights / Log Analytics**.

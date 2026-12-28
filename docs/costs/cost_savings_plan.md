@@ -160,7 +160,8 @@ This plan has been reconciled against the [Scalability Analysis](../performance/
 |------------------|-------|-----|:-------:|
 | gamer-uncle-prod-foundry-resourc | gpt-4.1 | GlobalStandard | 50K |
 | gamer-uncle-prod-foundry-resourc | gpt-4.1-mini | GlobalStandard | 10K |
-| gamer-uncle-prod-foundry-resourc | gpt-realtime | GlobalStandard | 5K |
+
+`gpt-realtime` (5K) was deleted on December 27, 2026: it was unused and due to retire on March 2, 2027.
 
 ---
 

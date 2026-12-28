@@ -43,49 +43,6 @@ test.describe('Voice Chat Functionality', () => {
     await page.mouse.up();
   });
 
-  test('should handle voice session initialization gracefully', async ({ page }) => {
-    // Mock API response to ensure predictable behavior
-    await page.route('**/api/voice/session', async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          SessionId: 'test-session-123',
-          WebRtcToken: 'test-token',
-          FoundryConnectionUrl: 'wss://test.foundry.com',
-          ExpiresAt: new Date(Date.now() + 1800000).toISOString(),
-          ConversationId: 'test-conv-456',
-          InitialResponse: 'Hello! I can help with board game questions.'
-        })
-      });
-    });
-
-    const micButton = page.getByTestId('mic-button');
-    await micButton.click();
-    
-    // Should not show error state
-    await expect(page.getByText(/error/i)).not.toBeVisible();
-  });
-
-  test('should show error when voice service is unavailable', async ({ page }) => {
-    // Mock API error to test error handling
-    await page.route('**/api/voice/session', route => 
-      route.fulfill({ 
-        status: 500, 
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'Service unavailable' })
-      })
-    );
-
-    const micButton = page.getByTestId('mic-button');
-    await micButton.click();
-
-    // Should show some error indication (be flexible about exact text)
-    await expect(page.locator('text=/error|failed|unavailable/i')).toBeVisible({
-      timeout: 10000
-    });
-  });
-
   // Only test simulator banner in development environments
   test('should show simulator banner when in simulator mode', async ({ page }) => {
     // Skip this test in production

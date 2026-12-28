@@ -1,5 +1,4 @@
 import { PermissionChecker, PermissionStatus } from '../utils/permissionChecker';
-import { mediaDevices } from 'react-native-webrtc';
 
 // Mock Platform with a mutable OS property
 let mockPlatformOS = 'ios';
@@ -18,7 +17,6 @@ jest.mock('react-native', () => ({
   PermissionsAndroid: {
     PERMISSIONS: {
       RECORD_AUDIO: 'android.permission.RECORD_AUDIO',
-      CAMERA: 'android.permission.CAMERA',
     },
     RESULTS: {
       GRANTED: 'granted',
@@ -30,322 +28,113 @@ jest.mock('react-native', () => ({
   },
 }));
 
-// Re-export for test usage
-const { PermissionsAndroid } = require('react-native');
-
-// Mock react-native-webrtc
-jest.mock('react-native-webrtc', () => ({
-  mediaDevices: {
-    getUserMedia: jest.fn(),
-    enumerateDevices: jest.fn(),
+jest.mock('expo-av', () => ({
+  Audio: {
+    getPermissionsAsync: jest.fn(),
+    requestPermissionsAsync: jest.fn(),
   },
-  RTCPeerConnection: jest.fn(),
 }));
+
+const { PermissionsAndroid } = require('react-native');
+const { Audio } = require('expo-av');
 
 describe('PermissionChecker', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('checkPermissions', () => {
-    describe('on Android', () => {
-      beforeEach(() => {
-        mockPlatformOS = 'android';
-      });
-
-      it('should return granted status when permissions are granted', async () => {
-        (PermissionsAndroid.check as jest.Mock)
-          .mockResolvedValueOnce(true) // microphone
-          .mockResolvedValueOnce(true); // camera
-
-        const result = await PermissionChecker.checkPermissions();
-
-        expect(result.microphone).toBe('granted');
-        expect(result.camera).toBe('granted');
-      });
-
-      it('should return denied status when permissions are denied', async () => {
-        (PermissionsAndroid.check as jest.Mock)
-          .mockResolvedValueOnce(false) // microphone
-          .mockResolvedValueOnce(false); // camera
-
-        const result = await PermissionChecker.checkPermissions();
-
-        expect(result.microphone).toBe('denied');
-        expect(result.camera).toBe('denied');
-      });
-
-      it('should check correct Android permissions', async () => {
-        (PermissionsAndroid.check as jest.Mock).mockResolvedValue(true);
-
-        await PermissionChecker.checkPermissions();
-
-        expect(PermissionsAndroid.check).toHaveBeenCalledWith(
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO
-        );
-        expect(PermissionsAndroid.check).toHaveBeenCalledWith(
-          PermissionsAndroid.PERMISSIONS.CAMERA
-        );
-      });
-
-      it('should return error status on exception', async () => {
-        (PermissionsAndroid.check as jest.Mock).mockRejectedValue(
-          new Error('Permission check failed')
-        );
-
-        const result = await PermissionChecker.checkPermissions();
-
-        expect(result.microphone).toBe('error');
-        expect(result.camera).toBe('error');
-      });
+  describe('on Android', () => {
+    beforeEach(() => {
+      mockPlatformOS = 'android';
     });
 
-    describe('on iOS', () => {
-      beforeEach(() => {
-        mockPlatformOS = 'ios';
-      });
+    it.each([
+      [true, 'granted'],
+      [false, 'denied'],
+    ])('maps a RECORD_AUDIO check of %s to %s', async (checkResult, expected) => {
+      PermissionsAndroid.check.mockResolvedValue(checkResult);
 
-      it('should return granted when devices have labels', async () => {
-        (mediaDevices.enumerateDevices as jest.Mock).mockResolvedValue([
-          { kind: 'audioinput', label: 'Built-in Microphone' },
-          { kind: 'videoinput', label: 'Built-in Camera' },
-        ]);
+      const result = await PermissionChecker.checkPermissions();
 
-        const result = await PermissionChecker.checkPermissions();
+      expect(result).toEqual({ microphone: expected });
+      expect(PermissionsAndroid.check).toHaveBeenCalledTimes(1);
+      expect(PermissionsAndroid.check).toHaveBeenCalledWith('android.permission.RECORD_AUDIO');
+    });
 
-        expect(result.microphone).toBe('granted');
-        expect(result.camera).toBe('granted');
-      });
+    it('reports error when the check throws', async () => {
+      PermissionsAndroid.check.mockRejectedValue(new Error('Permission check failed'));
 
-      it('should return undetermined when devices have no labels', async () => {
-        (mediaDevices.enumerateDevices as jest.Mock).mockResolvedValue([
-          { kind: 'audioinput', label: '' },
-          { kind: 'videoinput', label: '' },
-        ]);
+      const result = await PermissionChecker.checkPermissions();
 
-        const result = await PermissionChecker.checkPermissions();
+      expect(result.microphone).toBe('error');
+    });
 
-        expect(result.microphone).toBe('undetermined');
-        expect(result.camera).toBe('undetermined');
-      });
+    it.each([
+      ['granted', true],
+      ['denied', false],
+      ['never_ask_again', false],
+    ])('maps a %s request result to %s', async (requestResult, expected) => {
+      PermissionsAndroid.request.mockResolvedValue(requestResult);
 
-      it('should return undetermined when no devices found', async () => {
-        (mediaDevices.enumerateDevices as jest.Mock).mockResolvedValue([]);
+      const result = await PermissionChecker.requestMicrophonePermission();
 
-        const result = await PermissionChecker.checkPermissions();
+      expect(result).toBe(expected);
+      expect(PermissionsAndroid.request).toHaveBeenCalledWith(
+        'android.permission.RECORD_AUDIO',
+        expect.objectContaining({ title: 'Microphone Permission' })
+      );
+    });
 
-        expect(result.microphone).toBe('undetermined');
-        expect(result.camera).toBe('undetermined');
-      });
+    it('returns false when the request throws', async () => {
+      PermissionsAndroid.request.mockRejectedValue(new Error('Permission request failed'));
 
-      it('should handle enumeration errors gracefully', async () => {
-        (mediaDevices.enumerateDevices as jest.Mock).mockRejectedValue(
-          new Error('Enumeration failed')
-        );
-
-        const result = await PermissionChecker.checkPermissions();
-
-        expect(result.microphone).toBe('undetermined');
-        expect(result.camera).toBe('undetermined');
-      });
+      await expect(PermissionChecker.requestMicrophonePermission()).resolves.toBe(false);
     });
   });
 
-  describe('requestMicrophonePermission', () => {
-    describe('on Android', () => {
-      beforeEach(() => {
-        mockPlatformOS = 'android';
-      });
-
-      it('should return true when permission is granted', async () => {
-        (PermissionsAndroid.request as jest.Mock).mockResolvedValue(
-          PermissionsAndroid.RESULTS.GRANTED
-        );
-
-        const result = await PermissionChecker.requestMicrophonePermission();
-
-        expect(result).toBe(true);
-        expect(PermissionsAndroid.request).toHaveBeenCalledWith(
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-          expect.objectContaining({
-            title: 'Microphone Permission',
-            message: expect.stringContaining('microphone'),
-          })
-        );
-      });
-
-      it('should return false when permission is denied', async () => {
-        (PermissionsAndroid.request as jest.Mock).mockResolvedValue(
-          PermissionsAndroid.RESULTS.DENIED
-        );
-
-        const result = await PermissionChecker.requestMicrophonePermission();
-
-        expect(result).toBe(false);
-      });
-
-      it('should return false when permission is never_ask_again', async () => {
-        (PermissionsAndroid.request as jest.Mock).mockResolvedValue(
-          PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN
-        );
-
-        const result = await PermissionChecker.requestMicrophonePermission();
-
-        expect(result).toBe(false);
-      });
-
-      it('should handle request errors', async () => {
-        (PermissionsAndroid.request as jest.Mock).mockRejectedValue(
-          new Error('Permission request failed')
-        );
-
-        const result = await PermissionChecker.requestMicrophonePermission();
-
-        expect(result).toBe(false);
-      });
+  describe('on iOS', () => {
+    beforeEach(() => {
+      mockPlatformOS = 'ios';
     });
 
-    describe('on iOS', () => {
-      beforeEach(() => {
-        mockPlatformOS = 'ios';
-      });
+    it.each(['granted', 'denied', 'undetermined'])(
+      'reports the %s status without prompting',
+      async (status) => {
+        Audio.getPermissionsAsync.mockResolvedValue({ status });
 
-      it('should return true when getUserMedia succeeds', async () => {
-        const mockStopFn = jest.fn();
-        const mockStream = {
-          getTracks: jest.fn(() => [
-            { stop: mockStopFn },
-          ]),
-        };
-        (mediaDevices.getUserMedia as jest.Mock).mockResolvedValue(mockStream);
+        const result = await PermissionChecker.checkPermissions();
 
-        const result = await PermissionChecker.requestMicrophonePermission();
+        expect(result).toEqual({ microphone: status });
+        expect(Audio.requestPermissionsAsync).not.toHaveBeenCalled();
+      }
+    );
 
-        expect(result).toBe(true);
-        expect(mediaDevices.getUserMedia).toHaveBeenCalledWith({
-          audio: true,
-          video: false,
-        });
-        
-        // Should stop the stream
-        expect(mockStopFn).toHaveBeenCalled();
-      });
+    it('reports error when the check throws', async () => {
+      Audio.getPermissionsAsync.mockRejectedValue(new Error('unavailable'));
 
-      it('should return false when getUserMedia fails', async () => {
-        (mediaDevices.getUserMedia as jest.Mock).mockRejectedValue(
-          new Error('Permission denied')
-        );
+      const result = await PermissionChecker.checkPermissions();
 
-        const result = await PermissionChecker.requestMicrophonePermission();
+      expect(result.microphone).toBe('error');
+    });
 
-        expect(result).toBe(false);
-      });
+    it.each([true, false])('returns the request result (%s)', async (granted) => {
+      Audio.requestPermissionsAsync.mockResolvedValue({ granted });
 
-      it('should handle getUserMedia errors', async () => {
-        (mediaDevices.getUserMedia as jest.Mock).mockRejectedValue(
-          new Error('Device not found')
-        );
+      await expect(PermissionChecker.requestMicrophonePermission()).resolves.toBe(granted);
+    });
 
-        const result = await PermissionChecker.requestMicrophonePermission();
+    it('returns false when the request throws', async () => {
+      Audio.requestPermissionsAsync.mockRejectedValue(new Error('Device not found'));
 
-        expect(result).toBe(false);
-      });
+      await expect(PermissionChecker.requestMicrophonePermission()).resolves.toBe(false);
     });
   });
 
   describe('getPermissionStatusText', () => {
-    it('should format granted status correctly', () => {
-      const status: PermissionStatus = {
-        microphone: 'granted',
-        camera: 'granted',
-      };
+    it('formats the microphone status', () => {
+      const status: PermissionStatus = { microphone: 'denied' };
 
-      const text = PermissionChecker.getPermissionStatusText(status);
-
-      expect(text).toBe('Mic: granted | Camera: granted');
-    });
-
-    it('should format denied status correctly', () => {
-      const status: PermissionStatus = {
-        microphone: 'denied',
-        camera: 'denied',
-      };
-
-      const text = PermissionChecker.getPermissionStatusText(status);
-
-      expect(text).toBe('Mic: denied | Camera: denied');
-    });
-
-    it('should format mixed status correctly', () => {
-      const status: PermissionStatus = {
-        microphone: 'granted',
-        camera: 'undetermined',
-      };
-
-      const text = PermissionChecker.getPermissionStatusText(status);
-
-      expect(text).toBe('Mic: granted | Camera: undetermined');
-    });
-
-    it('should format error status correctly', () => {
-      const status: PermissionStatus = {
-        microphone: 'error',
-        camera: 'error',
-      };
-
-      const text = PermissionChecker.getPermissionStatusText(status);
-
-      expect(text).toBe('Mic: error | Camera: error');
-    });
-  });
-
-  describe('Cross-platform consistency', () => {
-    it('should return consistent PermissionStatus structure across platforms', async () => {
-      // Both platforms should return same structure
-      const result = await PermissionChecker.checkPermissions();
-      
-      expect(result).toHaveProperty('microphone');
-      expect(result).toHaveProperty('camera');
-      expect(['granted', 'denied', 'undetermined', 'error']).toContain(result.microphone);
-      expect(['granted', 'denied', 'undetermined', 'error']).toContain(result.camera);
-    });
-
-    it('should handle edge case of no media devices', async () => {
-      mockPlatformOS = 'ios';
-      (mediaDevices.enumerateDevices as jest.Mock).mockResolvedValue([]);
-
-      const result = await PermissionChecker.checkPermissions();
-
-      // Should not crash
-      expect(result).toBeDefined();
-      expect(result.microphone).toBe('undetermined');
-    });
-  });
-
-  describe('Permission state transitions', () => {
-    it('should handle transition from undetermined to granted', async () => {
-      mockPlatformOS = 'ios';
-      
-      // Mock permission flow
-      const mockStream = {
-        getTracks: jest.fn(() => [{ stop: jest.fn() }]),
-      };
-      (mediaDevices.getUserMedia as jest.Mock).mockResolvedValue(mockStream);
-      
-      const granted = await PermissionChecker.requestMicrophonePermission();
-      expect(granted).toBe(true);
-    });
-
-    it('should handle permission denial flow', async () => {
-      mockPlatformOS = 'ios';
-      
-      // Request permission - denied
-      (mediaDevices.getUserMedia as jest.Mock).mockRejectedValue(
-        new Error('Permission denied')
-      );
-      
-      const granted = await PermissionChecker.requestMicrophonePermission();
-      expect(granted).toBe(false);
+      expect(PermissionChecker.getPermissionStatusText(status)).toBe('Mic: denied');
     });
   });
 });
