@@ -85,13 +85,20 @@ function az {
         }
         else {
             $value = @(
-                @{ name = 'AzureFunctionsJobHost__extensions__durableTask__hubName'
-                   value = if ($flexTestScenario -eq 'default-hub') { 'DurableFunctionsHub' } else { 'ReplacementHub10' } },
                 @{ name = 'AZURE_FUNCTIONS_ENVIRONMENT'
                    value = if ($flexTestScenario -eq 'wrong-environment') { 'Production' } else { 'Development' } }
             ) + @($flexTestStarters | ForEach-Object {
                 @{ name = "AzureWebJobs.$_.Disabled"; value = if ($flexTestScenario -eq "enabled-$_") { 'false' } else { 'true' } }
             })
+            if ($flexTestScenario -ne 'missing-hub-setting') {
+                $value += @{ name = 'DurableTaskHubName'
+                    value = if ($flexTestScenario -eq 'default-hub') { 'DurableFunctionsHub' } else { 'ReplacementHub10' } }
+            }
+            if ($flexTestScenario -in @('matching-runtime-override', 'conflicting-runtime-override', 'missing-hub-setting')) {
+                $value += @{ name = 'AzureFunctionsJobHost__extensions__durableTask__hubName'
+                    value = if ($flexTestScenario -eq 'conflicting-runtime-override') { 'OtherHub' } else { 'ReplacementHub10' } }
+            }
+            $value = @($value | Where-Object { $query.Contains("'$($_.name)'") })
         }
     }
     else {
@@ -118,10 +125,12 @@ function Start-Sleep {
 }
 
 $metadataPath = [System.IO.Path]::GetTempFileName()
+$hostConfigPath = [System.IO.Path]::GetTempFileName()
 try {
     $flexTestMetadata | ConvertTo-Json | Set-Content -LiteralPath $metadataPath
     $cases = @(
         @{ name = 'valid'; passes = $true },
+        @{ name = 'matching-runtime-override'; passes = $true },
         @{ name = 'explicit-storage-uris'; passes = $true },
         @{ name = 'invalid-target'; error = 'explicit replacement' },
         @{ name = 'source-target'; error = 'source deployment is forbidden' },
@@ -138,6 +147,9 @@ try {
         @{ name = 'wrong-environment'; error = 'environment gating' },
         @{ name = 'reused-hub'; error = 'hub reuse is forbidden' },
         @{ name = 'default-hub'; error = 'hub reuse is forbidden' },
+        @{ name = 'missing-hub-setting'; error = 'DurableTaskHubName' },
+        @{ name = 'conflicting-runtime-override'; error = 'conflicts with DurableTaskHubName' },
+        @{ name = 'legacy-host-config'; error = 'must reference %DurableTaskHubName%' },
         @{ name = 'cli-error'; error = 'Azure CLI failed' },
         @{ name = 'valid-host'; passes = $true; hostCheck = $true },
         @{ name = 'invalid-hostname'; error = 'hostname is invalid'; hostCheck = $true },
@@ -149,6 +161,9 @@ try {
     ) + @($flexTestStarters | ForEach-Object { @{ name = "enabled-$_"; error = 'must remain disabled' } })
     foreach ($case in $cases) {
         $flexTestScenario = $case.name
+        $hub = if ($case.name -eq 'legacy-host-config') { 'DurableFunctionsHub' } else { '%DurableTaskHubName%' }
+        @{ extensions = @{ durableTask = @{ hubName = $hub } } } |
+            ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $hostConfigPath
         $options = @{
             AppName = 'replacement-app'
             SourceAppName = 'source-app'
@@ -156,6 +171,7 @@ try {
             ExpectedEnvironment = 'Development'
             Approvers = 'migration-reviewers'
             MetadataPath = $metadataPath
+            HostConfigPath = $hostConfigPath
             VerifyHost = $case['hostCheck'] -eq $true
         }
         if ($case.name -eq 'invalid-target') { $options.AppName = '__REQUIRED__' }
@@ -175,5 +191,5 @@ try {
     Write-Host "Passed all $($cases.Count) mocked Functions deployment validation scenarios."
 }
 finally {
-    Remove-Item -LiteralPath $metadataPath
+    Remove-Item -LiteralPath $metadataPath, $hostConfigPath
 }

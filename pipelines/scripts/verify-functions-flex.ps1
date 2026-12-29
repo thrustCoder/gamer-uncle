@@ -4,6 +4,7 @@ param(
     [string]$ResourceGroup = $env:FUNCTIONS_RESOURCE_GROUP,
     [string]$ExpectedEnvironment = $env:FUNCTIONS_ENVIRONMENT,
     [string]$Approvers = $env:FUNCTIONS_MIGRATION_APPROVERS,
+    [string]$HostConfigPath = $env:FUNCTIONS_HOST_CONFIG_PATH,
     [string]$MetadataPath = $env:FUNCTIONS_METADATA_PATH,
     [switch]$VerifyHost
 )
@@ -72,12 +73,13 @@ if ('AzureWebJobsStorage' -notin $settingNames -and 'AzureWebJobsStorage__accoun
     throw 'Pre-provisioned host/Durable storage configuration is required.'
 }
 
-$hubSetting = 'AzureFunctionsJobHost__extensions__durableTask__hubName'
+$hubSetting = 'DurableTaskHubName'
+$runtimeHubOverride = 'AzureFunctionsJobHost__extensions__durableTask__hubName'
 $starters = @(
     'GameSyncTimerTriggerDev', 'GameSyncTimerTriggerProd',
     'GameSyncHttpStart', 'GameSyncHighSignalStart', 'GameSyncRankedStart'
 )
-$selectedNames = @($hubSetting, 'AZURE_FUNCTIONS_ENVIRONMENT') +
+$selectedNames = @($hubSetting, $runtimeHubOverride, 'AZURE_FUNCTIONS_ENVIRONMENT') +
     @($starters | ForEach-Object { "AzureWebJobs.$_.Disabled" })
 $query = "[?$(($selectedNames | ForEach-Object { "name=='$_'" }) -join ' || ')].{name:name,value:value}"
 $settings = @{}
@@ -98,15 +100,29 @@ if ($settings['AZURE_FUNCTIONS_ENVIRONMENT'] -ne $ExpectedEnvironment) {
 
 $sourceHub = Invoke-AzureJson @(
     'functionapp', 'config', 'appsettings', 'list', '--name', $SourceAppName,
-    '--resource-group', $ResourceGroup, '--query', "[?name=='$hubSetting'].value | [0]"
+    '--resource-group', $ResourceGroup, '--query', "[?name=='$runtimeHubOverride'].value | [0]"
 )
 if ([string]::IsNullOrWhiteSpace($sourceHub)) {
     $sourceHub = 'DurableFunctionsHub'
 }
 $targetHub = $settings[$hubSetting]
+if ([string]::IsNullOrWhiteSpace($targetHub)) {
+    throw 'Configure DurableTaskHubName on the Flex replacement before deploying.'
+}
 if ($targetHub -notmatch '^[a-zA-Z][a-zA-Z0-9]{2,44}$' -or
     $targetHub -eq $sourceHub -or $targetHub -eq 'DurableFunctionsHub') {
     throw 'A replacement-specific Durable task hub is required; source/default hub reuse is forbidden.'
+}
+if ($settings.ContainsKey($runtimeHubOverride) -and $settings[$runtimeHubOverride] -cne $targetHub) {
+    throw 'The runtime Durable hub override conflicts with DurableTaskHubName.'
+}
+if ([string]::IsNullOrWhiteSpace($HostConfigPath) -or
+    -not (Test-Path -LiteralPath $HostConfigPath -PathType Leaf)) {
+    throw 'The verified Flex artifact host.json is required.'
+}
+$hostConfig = Get-Content -LiteralPath $HostConfigPath -Raw | ConvertFrom-Json -AsHashtable
+if ($hostConfig['extensions']['durableTask']['hubName'] -cne '%DurableTaskHubName%') {
+    throw 'Flex artifact host.json must reference %DurableTaskHubName% for trigger sync and runtime.'
 }
 Write-Host "Validated isolated .NET 10 Flex target $AppName; all starters remain disabled."
 

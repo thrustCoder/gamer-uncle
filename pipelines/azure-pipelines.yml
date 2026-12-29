@@ -234,6 +234,14 @@ stages:
             -not (Get-ChildItem (Join-Path $root '.azurefunctions') -Filter '*.dll' -File).Count) {
           throw 'Invalid net10 worker, generated function manifest, or host extensions.'
         }
+        # Trigger sync reads packaged host.json; resolve the same setting in every Flex environment.
+        $hostConfigPath = Join-Path $root 'host.json'
+        $hostConfig = Get-Content -LiteralPath $hostConfigPath -Raw | ConvertFrom-Json -AsHashtable
+        if ($hostConfig['extensions']['durableTask']['hubName'] -cne 'DurableFunctionsHub') {
+          throw 'Unexpected base Durable task hub configuration in Functions publish output.'
+        }
+        $hostConfig['extensions']['durableTask']['hubName'] = '%DurableTaskHubName%'
+        $hostConfig | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $hostConfigPath
       displayName: 'Validate Functions Publish Contract'
       env:
         FUNCTIONS_PUBLISH_ROOT: '$(publishOutputFunctionProject)'

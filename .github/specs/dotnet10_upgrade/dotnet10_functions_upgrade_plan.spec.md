@@ -550,6 +550,13 @@ and approval decision if a concrete Flex blocker is found; it is not the default
 `DurableFunctionsHub`. Copying that configuration and its backing storage to a running
 replacement would make both apps compete for the same work.
 
+- Before hashing the Flex release ZIP, set packaged `host.json` to reference
+  `%DurableTaskHubName%`. Preconfigure that setting to each replacement's existing or
+  approved isolated hub. Trigger sync reads packaged `host.json`, so a runtime-only
+  `AzureFunctionsJobHost__extensions__durableTask__hubName` override is insufficient.
+  If the override is retained for compatibility with the previous package, it must
+  match `DurableTaskHubName` exactly. Keep the same ZIP for both environments and
+  leave the source `host.json` unchanged. Verify actual Durable queue pickup after deployment.
 - Use separate Durable storage or a unique task hub for every concurrently running replacement.
   Preserve the source hub and history; a new hub does not inherit outstanding instances.
 - Configure all five replacement HTTP/timer starters as disabled **before the first code deployment**.
