@@ -103,6 +103,17 @@ not approve application deployment, prove effective data-plane access, or establ
 runtime/workload readiness. The RG's metadata location is West US 2; the approved
 new resources, like the source app, are explicitly in West US.
 
+**Disabled dev code-run preflight, 28 December 2026 (UTC):**
+
+| Check | Evidence |
+|---|---|
+| Reviewed version | GitHub confirms PR #168 merged into `main` at `491c34cf47cb61993a0f3c283cfde2392932a046`; pipeline and guard blobs match this revision. The Functions build job in main run 847 succeeded. |
+| Live target | Read-only `verify-functions-flex.ps1` passed under the inspecting Azure identity, with all five starters disabled. ARM function inventory returned zero functions. No host key was accessed. |
+| Regional quota | Fresh portal query for `westus`, last 24 hours, returned 250 cores / 512,000 MB and usage within limits. The reported quota row was timestamped `2026-12-27T06:22:39Z`; this is sampled evidence, not reserved capacity. |
+| Build and regression | Functions Release tests passed with SDK 10.0.403 (99); pipeline tests passed (53); mocked guard scenarios passed (30). The selected deployment is .NET only; no Node.js application is deployed. |
+| Access | ARM role-assignment reads confirmed the federated CI principal's dev RG Contributor role and the app identity's three scoped storage roles. OneDeploy has not yet been exercised. |
+| Run scope | The authenticated Azure DevOps draft pins the reviewed `main` commit, opts in to dev only, targets `gamer-uncle-dev-function-flex`, and names the operator. The run summary confirms only `DevBuild`, `DevTest`, and `DevDeployFunctions` are selected. |
+
 ## 8. Execution Result
 
 `functions-flex-dev-bootstrap-20261118` succeeded at `2026-11-18T07:38:00Z`.
@@ -195,3 +206,115 @@ revision contains the policy, refresh the West US quota in the Flex diagnostic,
 and verify the dev-only stage selection. Confirm the artifact hash at the manual gate.
 Do not reuse this scoped run for production promotion. No code deployment, access
 change, sync, or source/production change occurred.
+
+## 11. Disabled dev code run preflight
+
+**Code run validation status:** Validated for scoped queueing only; the exact ZIP
+still requires the operator's manual approval before deployment.
+
+Use the existing Azure DevOps pipeline and the existing West US dev Flex app.
+Do not reapply the bootstrap template or change Azure access. The run must pause
+for the operator's decision on the exact ZIP before deployment.
+
+- [x] All prequeue code-run validation checks pass:
+  - [x] Confirm the exact reviewed `main` revision, live app configuration, disabled
+    starters, empty function inventory, and fresh regional quota evidence.
+  - [x] Confirm the .NET 10 Functions build and guard tests.
+  - [x] Verify the configured CI service connection and live role assignments.
+  - [x] Confirm the complete pipeline stage allowlist and named operator in the run draft.
+
+The operator authorized queueing, and Azure DevOps created
+[run 848 / 20261228.1](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=848)
+from `491c34cf47cb61993a0f3c283cfde2392932a046`. Azure DevOps recorded the named
+operator's manual approval at `2026-12-28T00:48:50Z`; the run succeeded at
+`2026-12-28T00:50:39Z`. Only Dev Build, Dev Test, and Dev Flex Deployment ran.
+The build and deployment verification logs both recorded SHA-256
+`59767e71769ce3325dfd07c061a6a425af0a90235cae18dfe58704606eb0ae2d`.
+
+OneDeploy succeeded on `gamer-uncle-dev-function-flex`. The pipeline reported
+the host Running and discovered all 13 artifact functions; a separate ARM
+inventory and read-only guard recheck verified 13 functions and all five starters
+still disabled. This is disabled code deployment and host-readiness evidence
+only. No sync was run, and no source or production stages ran in this run.
+The bounded BGG/Cosmos workload, recovery rehearsal, and any cutover require
+separate approvals and evidence.
+
+## 12. Single-game dev smoke test
+
+The operator approved exactly one invocation for BGG `391137` (Galactic Cruise)
+with a 10-minute deadline and a 60-minute observation window after completion.
+The dev Cosmos point read confirmed `bgg-391137` was absent before execution.
+The existing high-signal HTTP starter accepted the single-ID request without
+changing any of the five disabled starter settings.
+
+Instance `78939ae59da54a2fa259cc1a62f878e9` was created at
+`2026-12-28T01:17:04Z` in `GamerUncleDevNet10Flex`. It did not leave `Pending`
+within the deadline. The read-only check at `2026-12-28T01:27:31Z` still showed
+`Pending`, no Durable history events, and one approximate message in
+`gameruncledevnet10flex-control-00`. The dev Cosmos document was still absent.
+Telemetry confirmed the starter and scheduling call, but not orchestration
+execution, BGG fetch, or Cosmos upsert. The smoke test failed its deadline and the
+post-completion observation window did not start.
+
+No retry, termination, repair, configuration change, or source/production action
+was performed. Keep promotion blocked and account for the pending dev instance
+before restarting, scaling, or restoring its listener: it may still resume and
+write the approved document. Investigate Durable queue pickup/scale activation
+before proposing a separately approved remediation. The exact cause is not proven.
+
+### Durable pickup follow-up
+
+At `2026-12-28T04:33:39Z`, the original test was still the only instance in
+`GamerUncleDevNet10Flex` and remained `Pending` with no history. The dev
+Cosmos document was still absent, `control-00` had one approximate message, and
+the other three control queues and work-item queue were empty.
+
+The deployed package is still active and the deployment-time trigger sync
+diagnostic found no failures. App logs showed HTTP scale-group startup but no
+Durable group startup in the available traces. A host health warning reported
+`Unable to create client for AzureWebJobsStorage`; this does not establish
+which storage request is failing. Azure Storage metrics from `04:16Z` through
+`04:35Z` showed 4,800 OAuth `ClientOtherError` responses each for
+`GetQueueMetadata` and `PeekMessage`. That bucket does not identify the exact
+status, queue path, or caller. The app's existing storage identity grants are
+still present. AppLens could not access the tenant, and the isolated queue
+service has no request-level diagnostic setting.
+
+The operator approved a 15-minute `StorageRead`-only diagnostic capture on
+the isolated dev queue service into the existing dev Log Analytics workspace.
+The capture showed that the dev managed identity repeatedly peeked and queried
+metadata for `durablefunctionshub-control-00` through `-03` and
+`durablefunctionshub-workitems`; Storage returned `404 QueueNotFound`. Work
+was actually scheduled into `GamerUncleDevNet10Flex`. The packaged `host.json`
+sets the former hub, while the runtime-only `AzureFunctionsJobHost__...`
+override selects the latter. The Functions host builds Durable trigger sync
+metadata from packaged `host.json`; a successful sync therefore does not
+prove that the scaler monitors the correct hub. This explains the observed
+pickup failure without establishing a separate RBAC or capacity defect.
+The collected sample contained 7,128 reads: all matched those wrong-hub
+404s, and none targeted the expected hub. The temporary diagnostic setting
+was removed and verified absent at `2026-12-28T05:54:21Z`.
+
+### Late completion and fix
+
+The original instance completed at `2026-12-28T06:49:40Z`, over five hours
+after scheduling, without a retry or a configuration change by this session.
+Telemetry showed a Durable worker start and one successful upsert. A point read
+at `06:51:17Z` confirmed `bgg-391137` with the expected title and ratings. The
+hub had no nonterminal instances. The instance and document were left intact;
+the post-write ETag is retained outside Git. The original smoke test still
+failed its 10-minute deadline.
+
+The local fix sets the Flex ZIP's `host.json` to reference `%DurableTaskHubName%`
+before the ZIP is hashed. The deployment guard requires that reference, a valid
+replacement hub setting, and an exact match if the old runtime override is
+present. The dev Bicep uses the existing hub name for both settings, so the
+previous package remains compatible during the transition. This does not change
+the source package, task hub, storage, or starter settings.
+
+Before a new dev-only deployment, approve adding only `DurableTaskHubName` to the
+existing app with its current hub value; do not reapply the bootstrap to set it.
+Publish the reviewed fix and deploy the newly approved artifact. Verify that the
+scaler polls the intended hub and a separately approved smoke test with an absent
+game completes within its deadline. The late result is evidence of the data path,
+not evidence that the scale-from-zero fix works or authorization to promote.
