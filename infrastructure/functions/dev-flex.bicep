@@ -218,6 +218,10 @@ resource app 'Microsoft.Web/sites@2024-11-01' = {
           value: identity.properties.clientId
         }
         {
+          name: 'DurableTaskHubName'
+          value: hubName
+        }
+        {
           name: 'AzureFunctionsJobHost__extensions__durableTask__hubName'
           value: hubName
         }

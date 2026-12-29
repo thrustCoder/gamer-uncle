@@ -52,6 +52,7 @@ steps:
     FUNCTIONS_RESOURCE_GROUP: '${{ parameters.resourceGroup }}'
     FUNCTIONS_ENVIRONMENT: '${{ parameters.environment }}'
     FUNCTIONS_MIGRATION_APPROVERS: '${{ parameters.approvers }}'
+    FUNCTIONS_HOST_CONFIG_PATH: '$(Agent.TempDirectory)/functions-$(System.JobId)/host.json'
 
 - task: AzureFunctionApp@2
   displayName: 'Deploy Function App (Flex Consumption, starters disabled)'
@@ -77,4 +78,5 @@ steps:
     FUNCTIONS_RESOURCE_GROUP: '${{ parameters.resourceGroup }}'
     FUNCTIONS_ENVIRONMENT: '${{ parameters.environment }}'
     FUNCTIONS_MIGRATION_APPROVERS: '${{ parameters.approvers }}'
+    FUNCTIONS_HOST_CONFIG_PATH: '$(Agent.TempDirectory)/functions-$(System.JobId)/host.json'
     FUNCTIONS_METADATA_PATH: '$(Agent.TempDirectory)/functions-$(System.JobId)/functions.manifest.json'
