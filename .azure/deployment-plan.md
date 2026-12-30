@@ -867,3 +867,70 @@ only. The legacy production cron and lack of timezone override imply a
 nominal `2027-01-01T00:00:00Z` occurrence; check timer status and avoid
 overlapping the scheduled work rather than rushing the approval gates.
 Retain source state for rollback; cleanup is separately approved.
+
+### Functions promotion pipeline registration preflight
+
+**Status:** Registered and scoped dev permission authorized. Run 858 failed
+at the retained-build API check before API tests or deployment. PR #171 merged as
+`04fbe2ce7105945c607a6a1ce6b74e0c4d9b75aa`; the merged promotion YAML
+matches the reviewed file. Build 854 is still retained and successful.
+Only pipeline definitions 2 and 3 exist; no promotion definition was found.
+
+Propose registering `Gamer Uncle - Functions Promotion` in the existing
+`rpsingh129` / `Gamer Uncle` project, using `pipelines/functions-promotion.yml`
+on `main`, the existing GitHub repository service connection recorded on
+pipeline 2, and hosted queue 18. Set skip-first-run during registration,
+then verify the saved definition and preview the pinned merged revision.
+
+Queue only `VerifyDev` with `deployProduction=false`, explicitly skipping
+`ReviewFunctionsEvidence` and `DeployDisabledProductionFunctions`. Reuse
+the prior named operator and point to the committed evidence record.
+This run reads retained artifacts and dev metadata, executes the unchanged
+dev API suite, and publishes test results and verified artifact copies.
+It deploys nothing and does not approve any outstanding recovery decision.
+
+The existing PAT can inspect builds/definitions but was denied the
+service-endpoint inventory endpoint. Do not change credentials, grant
+broad service-connection access, or authorize a production connection to
+unblock this run. If registration or scoped dev resource authorization
+is denied, report the exact blocker for the operator to resolve in ADO.
+
+The operator approved registration with skip-first-run and one pinned
+`VerifyDev`-only request. Created pipeline **4**, `Gamer Uncle - Functions
+Promotion`, using the expected repository/YAML/GitHub connection and hosted
+queue 18. Verified that no automatic run existed. The server preview for
+the approved stage skip list contained only `VerifyDev` and the existing
+`gamer-uncle-dev-sc` connection; no review or production stage was included.
+
+Queued [run 858 / 20261230.1](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=858)
+at `2026-12-30T01:56:36Z`, pinned to the PR #171 merge with
+`deployProduction=false`. It is `notStarted`; Azure DevOps shows
+"Permission needed" specifically for `gamer-uncle-dev-sc`. The operator
+must authorize **only pipeline 4** for that existing connection. No access
+was granted, no jobs started, and no new run should be queued while 858
+waits. Keep both later stages skipped and production off. No Azure resource
+changes, deployment, or sync was performed.
+
+On `2026-12-30` UTC, the operator approved authorizing only pipeline 4 for
+`gamer-uncle-dev-sc`. The PAT's scoped read worked, but its permission write
+returned HTTP 401. Opening the organization home in the existing personal
+browser restored authenticated ADO context, after which the service
+connection's Security page exposed the per-pipeline selector. Added only
+`Gamer Uncle - Functions Promotion`. Independent readback verified that
+pipelines 2, 3, and 4 are authorized and all-pipeline access remains off.
+No Azure RBAC or production connection permissions changed.
+
+The existing run resumed without a second queue request, then failed at
+`2026-12-30T02:12:14Z`. The primary failure was the provenance guard's
+`keepForever` check: the Build REST API 7.1 response omits that property,
+although Azure CLI reports the retained flag. Direct API 6.0 readback
+explicitly returned `keepForever=true` for the same successful pinned
+build 854; all the other compared fields matched. The test-result publish
+error was secondary because the job had stopped before running tests.
+Evidence and production stages were skipped.
+
+The local correction reads only the build metadata through API 6.0,
+retaining API 7.1 for timeline and every provenance/hash/approval guard.
+The exact corrected PowerShell block passed against authenticated,
+read-only build and timeline responses. Publication and a new verification
+run are still pending; nothing was deployed or synced.
