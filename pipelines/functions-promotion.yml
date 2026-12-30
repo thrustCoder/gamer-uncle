@@ -1,0 +1,255 @@
+trigger: none
+pr: none
+
+parameters:
+- name: deployProduction
+  displayName: 'Opt in to separately approved, disabled production Functions deployment'
+  type: boolean
+  default: false
+- name: approvers
+  displayName: 'Named Azure DevOps migration approvers'
+  type: string
+  default: '__REQUIRED__'
+- name: devEvidenceReference
+  displayName: 'Secure dev evidence and recovery decision record'
+  type: string
+  default: '__REQUIRED__'
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+- name: functionsSourceProject
+  value: '45ad5cbd-deb5-4238-a79a-642aa3c251b5'
+  readonly: true
+- name: functionsSourceBuild
+  value: '854'
+  readonly: true
+- name: functionsSourcePipeline
+  value: '2'
+  readonly: true
+- name: functionsSourceCommit
+  value: '08a6145f69044e780e9ee2934f9e090918e5537a'
+  readonly: true
+- name: functionArtifactSha256
+  value: '894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4'
+  readonly: true
+- name: functionsDevDeployment
+  value: '55d78e0e-fd95-45e3-a4e2-4e24e91ba0a0'
+  readonly: true
+
+stages:
+- stage: VerifyDev
+  displayName: 'Verify retained ZIP and unchanged dev API'
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.Reason'], 'Manual'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+  jobs:
+  - job: VerifyDevRelease
+    steps:
+    - checkout: self
+    - pwsh: |
+        $ErrorActionPreference = 'Stop'
+        if ([string]::IsNullOrWhiteSpace($env:MIGRATION_APPROVERS) -or $env:MIGRATION_APPROVERS.Trim() -eq '__REQUIRED__' -or
+            [string]::IsNullOrWhiteSpace($env:DEV_EVIDENCE_REFERENCE) -or $env:DEV_EVIDENCE_REFERENCE.Trim() -eq '__REQUIRED__' -or
+            [string]::IsNullOrWhiteSpace($env:SYSTEM_ACCESSTOKEN)) {
+          throw 'A named reviewer, secure evidence reference, and build-read job token are required.'
+        }
+        if ($env:SYSTEM_COLLECTIONURI -ne 'https://dev.azure.com/rpsingh129/' -or
+            $env:SYSTEM_TEAMPROJECTID -ne $env:SOURCE_PROJECT) {
+          throw 'The promotion pipeline must run in the assessed Gamer Uncle project.'
+        }
+        $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+        $uri = "$($env:SYSTEM_COLLECTIONURI)$($env:SOURCE_PROJECT)/_apis/build/builds/$env:SOURCE_BUILD"
+        $build = Invoke-RestMethod "${uri}?api-version=7.1" -Headers $headers -MaximumRedirection 0 -TimeoutSec 30
+        if ($build.id -ne [int]$env:SOURCE_BUILD -or $build.definition.id -ne [int]$env:SOURCE_PIPELINE -or
+            $build.repository.id -ne 'thrustCoder/gamer-uncle' -or $build.repository.type -ne 'GitHub' -or
+            $build.sourceBranch -cne 'refs/heads/main' -or $build.sourceVersion -cne $env:SOURCE_COMMIT -or
+            $build.status -ne 'completed' -or $build.result -ne 'succeeded' -or -not $build.keepForever) {
+          throw 'The retained source build does not match the pinned successful main release.'
+        }
+        $timeline = Invoke-RestMethod "$uri/timeline?api-version=7.1" -Headers $headers -MaximumRedirection 0 -TimeoutSec 30
+        $dev = @($timeline.records | Where-Object { $_.type -eq 'Stage' -and $_.identifier -eq 'DevDeployFunctions' })
+        if ($dev.Count -ne 1 -or $dev[0].result -ne 'succeeded') {
+          throw 'The retained build did not successfully deploy the dev Functions release.'
+        }
+      displayName: 'Verify retained build provenance'
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        SOURCE_PROJECT: $(functionsSourceProject)
+        SOURCE_BUILD: $(functionsSourceBuild)
+        SOURCE_PIPELINE: $(functionsSourcePipeline)
+        SOURCE_COMMIT: $(functionsSourceCommit)
+        MIGRATION_APPROVERS: ${{ parameters.approvers }}
+        DEV_EVIDENCE_REFERENCE: ${{ parameters.devEvidenceReference }}
+
+    - task: DownloadBuildArtifacts@1
+      inputs:
+        buildType: specific
+        project: $(functionsSourceProject)
+        pipeline: $(functionsSourcePipeline)
+        buildVersionToDownload: specific
+        buildId: $(functionsSourceBuild)
+        downloadType: single
+        artifactName: dropFunction
+        downloadPath: $(Pipeline.Workspace)
+      displayName: 'Import the pinned build artifact'
+
+    - pwsh: |
+        $ErrorActionPreference = 'Stop'
+        $zip = Join-Path $env:PIPELINE_WORKSPACE 'dropFunction/function.zip'
+        $sidecar = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim()
+        if ($env:FUNCTIONS_APPROVED_SHA256 -notmatch '^[a-f0-9]{64}$' -or
+            $sidecar -ne $env:FUNCTIONS_APPROVED_SHA256 -or
+            (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $env:FUNCTIONS_APPROVED_SHA256) {
+          throw 'Retained Functions ZIP and sidecar must both match the independently pinned hash.'
+        }
+        Write-Host "Retained Functions ZIP SHA-256: $env:FUNCTIONS_APPROVED_SHA256"
+      displayName: 'Verify the imported ZIP before using it'
+      env:
+        FUNCTIONS_APPROVED_SHA256: $(functionArtifactSha256)
+
+    - task: ExtractFiles@1
+      inputs:
+        archiveFilePatterns: '$(Pipeline.Workspace)/dropFunction/function.zip'
+        destinationFolder: '$(Agent.TempDirectory)/functions-promotion'
+        cleanDestinationFolder: true
+      displayName: 'Extract metadata for dev attestation'
+
+    - task: UseDotNet@2
+      inputs:
+        packageType: sdk
+        version: '8.x'
+
+    - task: AzureCLI@2
+      inputs:
+        azureSubscription: gamer-uncle-dev-sc
+        scriptType: pscore
+        scriptLocation: inlineScript
+        inlineScript: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          function Confirm-DevRelease {
+              $url = 'https://management.azure.com/subscriptions/e1a26719-3504-42e4-bc8c-05aa63259e4b/resourceGroups/gamer-uncle-dev-rg/providers/Microsoft.Web/sites/gamer-uncle-dev-function-flex/deployments?api-version=2024-04-01'
+              $inventory = az rest --method get --url $url --output json --only-show-errors | ConvertFrom-Json
+              $active = @($inventory.value | Where-Object { $_.properties.active -eq $true })
+              if ($inventory.nextLink -or $active.Count -ne 1 -or
+                  $active[0].properties.id -ne $env:EXPECTED_DEV_DEPLOYMENT -or
+                  $active[0].properties.status -ne 4 -or $active[0].properties.complete -ne $true -or
+                  $active[0].properties.remoteBuild -ne $false) {
+                  throw 'The pinned, successful run 854 deployment is no longer the verified active dev release.'
+              }
+              & ./pipelines/scripts/verify-functions-flex.ps1 -VerifyHost
+              Write-Host "Attested active dev deployment $env:EXPECTED_DEV_DEPLOYMENT."
+          }
+          Confirm-DevRelease
+          $health = Invoke-WebRequest "$env:API_BASE_URL/health" -MaximumRedirection 0 -TimeoutSec 30
+          if ($health.StatusCode -ne 200) { throw 'The existing dev API is not ready.' }
+          $env:FUNCTIONAL_TEST_APP_KEY = az keyvault secret show --vault-name gamer-uncle-dev-vault `
+              --name GameSearchAppKey --query value --output tsv --only-show-errors
+          if ([string]::IsNullOrWhiteSpace($env:FUNCTIONAL_TEST_APP_KEY)) { throw 'Dev API test key unavailable.' }
+          try {
+              dotnet test ./services/tests/functional/GamerUncle.Api.FunctionalTests.csproj `
+                  --configuration Release --logger trx --results-directory $env:AGENT_TEMPDIRECTORY
+          }
+          finally {
+              Remove-Item Env:FUNCTIONAL_TEST_APP_KEY
+          }
+          Confirm-DevRelease
+      displayName: 'Attest active dev release and run unchanged API tests without deployment'
+      env:
+        EXPECTED_DEV_DEPLOYMENT: $(functionsDevDeployment)
+        FUNCTIONS_TARGET_APP: gamer-uncle-dev-function-flex
+        FUNCTIONS_SOURCE_APP: gamer-uncle-dev-function
+        FUNCTIONS_RESOURCE_GROUP: gamer-uncle-dev-rg
+        FUNCTIONS_ENVIRONMENT: Development
+        FUNCTIONS_MIGRATION_APPROVERS: ${{ parameters.approvers }}
+        FUNCTIONS_HOST_CONFIG_PATH: '$(Agent.TempDirectory)/functions-promotion/host.json'
+        FUNCTIONS_METADATA_PATH: '$(Agent.TempDirectory)/functions-promotion/functions.manifest.json'
+        TEST_ENVIRONMENT: Dev
+        API_BASE_URL: https://gamer-uncle-dev-api-bba9ctg5dchce9ag.z03.azurefd.net
+        SKIP_VOICE_TESTS: 'true'
+
+    - task: PublishTestResults@2
+      condition: succeededOrFailed()
+      inputs:
+        testResultsFormat: VSTest
+        testResultsFiles: '$(Agent.TempDirectory)/*.trx'
+        failTaskOnFailedTests: true
+        failTaskOnMissingResultsFile: true
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Pipeline.Workspace)/dropFunction'
+        ArtifactName: dropFunction
+      displayName: 'Republish the same verified ZIP and sidecar for this run'
+
+- stage: ReviewFunctionsEvidence
+  dependsOn: VerifyDev
+  condition: and(succeeded(), eq(dependencies.VerifyDev.result, 'Succeeded'))
+  jobs:
+  - job: Review
+    pool: server
+    timeoutInMinutes: 1445
+    steps:
+    - task: ManualValidation@1
+      timeoutInMinutes: 1440
+      inputs:
+        notifyUsers: '${{ parameters.approvers }}'
+        approvers: '${{ parameters.approvers }}'
+        allowApproversToApproveTheirOwnRuns: true
+        onTimeout: reject
+        instructions: |
+          Review run $(Build.BuildId), retained source build $(functionsSourceBuild), dev deployment
+          $(functionsDevDeployment), and SHA-256 $(functionArtifactSha256).
+          Secure evidence reference: ${{ parameters.devEvidenceReference }}
+          Reject missing, stale, skip-only, or different-artifact evidence. Require the bounded BGG/Cosmos
+          write and API readback, ranked/timer, continuation, worker recovery/failure, payload and API
+          results, and the specified source drain, rollback, backup/restore and operational decisions.
+          Record the named decision. Do not invoke a sync or enable starters.
+
+- stage: DeployDisabledProductionFunctions
+  dependsOn:
+  - VerifyDev
+  - ReviewFunctionsEvidence
+  condition: |
+    and(
+      succeeded(),
+      ${{ eq(parameters.deployProduction, true) }},
+      eq(variables['Build.Reason'], 'Manual'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      eq(dependencies.VerifyDev.result, 'Succeeded'),
+      eq(dependencies.ReviewFunctionsEvidence.result, 'Succeeded')
+    )
+  jobs:
+  - job: ApproveProductionCode
+    pool: server
+    timeoutInMinutes: 1445
+    steps:
+    - task: ManualValidation@1
+      timeoutInMinutes: 1440
+      inputs:
+        notifyUsers: '${{ parameters.approvers }}'
+        approvers: '${{ parameters.approvers }}'
+        allowApproversToApproveTheirOwnRuns: true
+        onTimeout: reject
+        instructions: |
+          Approve code only for the separately provisioned gamer-uncle-prod-function-flex.
+          Require the signed evidence in this run $(Build.BuildId) for SHA-256 $(functionArtifactSha256),
+          approved production provisioning/cost/access/isolation, and all five starters disabled.
+          This does not authorize live-data writes, source changes, or cutover.
+  - job: DeployProductionCode
+    dependsOn: ApproveProductionCode
+    condition: and(succeeded(), eq(dependencies.ApproveProductionCode.result, 'Succeeded'))
+    steps:
+    - template: templates/deploy-functions-flex.yml
+      parameters:
+        appName: gamer-uncle-prod-function-flex
+        sourceAppName: gamer-uncle-prod-function
+        resourceGroup: gamer-uncle-prod-rg
+        serviceConnection: gamer-uncle-prod-sc
+        environment: Production
+        approvers: ${{ parameters.approvers }}
