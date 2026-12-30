@@ -114,6 +114,16 @@ new resources, like the source app, are explicitly in West US.
 | Access | ARM role-assignment reads confirmed the federated CI principal's dev RG Contributor role and the app identity's three scoped storage roles. OneDeploy has not yet been exercised. |
 | Run scope | The authenticated Azure DevOps draft pins the reviewed `main` commit, opts in to dev only, targets `gamer-uncle-dev-function-flex`, and names the operator. The run summary confirms only `DevBuild`, `DevTest`, and `DevDeployFunctions` are selected. |
 
+**Hub-fix preflight, 29 December 2026 (UTC):** Main run 853 passed Dev Build,
+Dev Test, and the Functions ZIP checks. A local read of the published ZIP
+confirmed its recorded SHA-256 and `%DurableTaskHubName%` reference. Read-only
+checks confirmed .NET 10 isolated, all 13 functions, five disabled starters,
+isolated dev storage, two terminal hub instances, and the existing CI and
+storage roles. The region-selected portal diagnostic reported West US usage
+within the quota of 250 cores / 512,000 MB (quota row `2026-12-28T16:46:30Z`).
+The new setting was absent and the existing override still selected the intended
+hub. This preflight does not approve the next run's ZIP or authorize a sync.
+
 ## 8. Execution Result
 
 `functions-flex-dev-bootstrap-20261118` succeeded at `2026-11-18T07:38:00Z`.
@@ -318,3 +328,542 @@ Publish the reviewed fix and deploy the newly approved artifact. Verify that the
 scaler polls the intended hub and a separately approved smoke test with an absent
 game completes within its deadline. The late result is evidence of the data path,
 not evidence that the scale-from-zero fix works or authorization to promote.
+
+### Hub-fix dev redeployment preflight
+
+**Code run validation status:** Validated for the scoped dev setting and queue
+actions, pending operator approval. The new run's ZIP has its own manual gate.
+
+PR #170 merged at `08a6145f69044e780e9ee2934f9e090918e5537a`. This is a
+code-only CI/CD rollout to the existing dev Flex app. Do not reapply Bicep,
+change identities or storage, or enable any sync starter.
+
+- [x] Verify the run draft is pinned to the merge commit and selects only
+  `DevBuild`, `DevTest`, and `DevDeployFunctions`; production opt-in stays off.
+- [x] Confirm the exact merged artifact and regression results.
+- [x] Confirm current West US quota, live isolation, disabled starters, and an idle hub.
+- [x] Verify the existing deployment and storage role assignments.
+- [x] Approve the single app setting and queue the three-stage dev-only run.
+
+The operator approved the West US dev target and queue scope. At
+`2026-12-29T02:24:49Z`, the existing dev Flex app had exactly one new setting:
+`DurableTaskHubName=GamerUncleDevNet10Flex`. All other app settings matched the
+pre-change readback. The hub was idle before the change.
+
+[Run 854 / 20261229.3](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=854)
+was queued from the pinned `main` commit at `2026-12-29T02:30:38Z`. Dev is
+opted in and production is off. The operator must still review that run's
+exact ZIP at the manual gate before code deploys.
+
+The operator approved the ZIP at `2026-12-29T02:37:37Z`. Run 854 succeeded
+at `02:39:06Z`. The verified SHA-256 was
+`894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4`.
+Only the selected three stages ran. OneDeploy and host readiness succeeded;
+all 13 functions were discovered and all five starters remained disabled.
+This did not start a smoke workload or prove Durable pickup from zero.
+
+### Post-fix smoke test
+
+The operator separately approved one dev invocation for Andromeda's Edge
+(BGG `358661`). The hub had no active work and `bgg-358661` was absent
+immediately before invocation. All five starter flags stayed disabled.
+Instance `56af45da56364005930b0a0571532735` completed at
+`2026-12-29T02:48:37Z`. The expected Cosmos document was read back 9.131
+seconds after the request started, within the 10-minute limit. Dev telemetry
+correlated the Durable start, successful BGG fetch activity, and one upsert.
+The ETag is retained outside Git. No additional sync, source change, or
+production stage was triggered.
+
+The previous queue-read error metrics dropped to zero from `02:40Z` through
+`02:51Z`, with successful queue reads in the same interval. This verifies
+timely pickup and the data path. It does not prove scale-from-zero: the
+processing worker was already present before invocation, and app-level
+instance counts did not reach zero in the lead-up. Verify cold pickup with
+separate approval after observing a zero-instance baseline. Production
+promotion also still requires the representative dev regressions and recovery
+rehearsal.
+
+### Cold-start validation preflight
+
+The West US Flex diagnostic still reported usage within the quota of
+250 cores / 512,000 MB in a refreshed 12-hour window (quota row
+`2026-12-29T02:38:56Z`). After the warm smoke, App Insights recorded the
+Durable worker and listeners stopping, the ARM instance inventory showed
+zero instances, and all five isolated Durable queues were empty.
+
+The existing dev API returned both earlier smoke documents (`bgg-391137`
+and `bgg-358661`) with HTTP 200; 14 response fields matched their Cosmos
+documents exactly. Dev Cosmos remains on periodic backup (four-hour
+interval, eight-hour retention, geo-redundant). The `Games` database has
+no separate recovery container; no restore or recovery write was attempted.
+
+The operator then approved one invocation for The Elder Scrolls: Betrayal of
+the Second Era (BGG `356080`). The hub had no active work, the document was
+absent, and the five Durable queues were empty. Instance
+`3083f9b8e5da4c7a989ade1cbd07bae9` completed at `2026-12-29T03:37:10Z`.
+Cosmos readback took 12.21 seconds from request start. Telemetry confirmed the
+BGG fetch and one upsert; the new parent and child were terminal. The
+unchanged dev API returned HTTP 200 and matched all 14 checked Cosmos
+fields. No starter flag changed, and there was no retry or promotion.
+
+**Cold Durable pickup remains unproven.** ARM `/instances` reported zero
+immediately before invocation, but the eventual processing worker allocated
+at `03:31:33Z` during the preflight status check and handled the orchestration
+on the same host. Azure Monitor also reported one instance at `03:36Z`.
+A new HTTP host started at `03:37:06Z`, which does not prove a new Durable
+worker. Do not treat either a missing metric sample or an empty ARM list as
+proof of zero. For the next separately approved test, do all host-facing
+checks before the cooldown, require telemetry showing shutdown of the
+previous Durable host, and avoid further status probes before the one-shot
+start. Confirm that a different Durable host starts after scheduling and
+processes the instance.
+
+Focused local ranked and Functions migration regression tests passed (31).
+Live ranked, continuation/restart, and selective recovery rehearsals remain
+open. Periodic Cosmos restore targets a separate account; an isolated
+synthetic-document ETag rehearsal does not by itself prove actual backup
+restore or production recovery objectives.
+
+### Verified cold Durable pickup
+
+The operator approved one invocation for Vantage (BGG `420033`). The previous
+Durable worker stopped at `2026-12-29T03:42:46Z`. Before submission, the dev
+hub queues were empty, ARM listed no instances, and `bgg-420033` was absent
+in dev Cosmos. The request was sent at `04:05:45.598Z`. A different Durable
+worker was allocated at `04:05:50.453Z` and processed orchestration
+`ce6e018f92a9478e97499bcb8a5bde7d` after it was scheduled at `04:05:51.018Z`.
+That worker logged the BGG fetch, one Cosmos upsert, and completion at
+`04:05:54.093Z`; no status request was sent before the Cosmos write.
+
+The document was read back 10.523 seconds after submission. The unchanged
+dev API returned HTTP 200 and matched 14 Cosmos fields. No work remained
+active, and all 13 functions and five disabled starters were verified.
+The cold-pickup gate passes; this does not approve any production action.
+
+### Bounded ranked validation
+
+The operator approved one ranked run with a temporary `IdsPerPage=5` and
+restoration to `1000` only after the run was terminal. A new dev host was
+verified at the cap before submission. Instance
+`0645e4db6be346afaa89c2870ffda45a` for page `84007` completed at
+`2026-12-29T05:02:40Z`. Telemetry confirmed the BGG scan covered exactly
+`420031`–`420035`, qualified only Vantage, and skipped it because it already
+existed. The other four documents remained absent and Vantage's ETag was
+unchanged. No full game fetch or Cosmos upsert was observed.
+
+The original setting `IdsPerPage=1000` was restored at `05:03:06Z`, after
+the idle hub was verified. The dev host was Running with all 13 functions
+and all five starters disabled. This passes ranked discovery/filter and
+existing-document skip validation, not ranked write evidence.
+
+### Remaining regression and recovery scope
+
+- Live continuation/restart and representative failure-path checks remain
+  separate exercises. No in-flight restart was part of the ranked test.
+- For selective recovery, rehearse a stale `If-Match` conflict against a
+  synthetic document in an isolated dev recovery container. Verify HTTP 412
+  and that the competing update is unchanged before attempting an explicitly
+  scoped repair with a current ETag. The dev database uses shared autoscale
+  throughput; approve the new container and its cost/retention separately.
+  This does not restore an Azure backup or prove production RTO/RPO.
+
+### Isolated Cosmos recovery rehearsal
+
+**Status:** Passed. The operator approved the exact dev target,
+single-container deployment, one synthetic fixture, and one-hour expiry.
+
+**Target:** Visual Studio Enterprise Subscription
+(`e1a26719-3504-42e4-bc8c-05aa63259e4b`), resource group
+`gamer-uncle-dev-rg`, existing account `gamer-uncle-dev-cosmos` (write region
+West US 3), existing database `gamer-uncle-dev-cosmos-container`. Add only
+`FunctionsNet10RecoveryRehearsal`, with partition key `/id`, a one-hour
+default TTL, and no dedicated throughput. Leave the container in place
+after the document expires; container deletion is not part of this approval.
+
+**Read-only preflight:** `Games` is the only existing container. The database
+reported 100 RU/s and an autoscale maximum of 1,000 RU/s. Going from one to
+two containers does not raise the documented minimum for shared autoscale.
+The signed-in operator has ARM deployment and container-write permissions
+and Cosmos DB Built-in Data Contributor. Azure write/MFA policy still
+applies; stop if validation or deployment is denied rather than changing
+access or using keys. No new dedicated throughput is requested. One fixture
+under 1 KiB and a handful of point operations bound the workload, but shared
+capacity and TTL processing can consume RUs; zero marginal cost or
+contention is not guaranteed.
+
+**Execution after approval:**
+
+1. Validate an incremental Bicep deployment that references the existing
+   account and database. Require what-if to show exactly one resource change:
+   creation of the named container. Recheck that the name is unused and
+   verify the created partition key, TTL, and shared throughput before
+   making any document write.
+2. Create and point-read one synthetic document, `functions-net10-recovery-001`.
+   Save its known-good `syncStatus`, the unrelated fixture fields, and its
+   ETag. Simulate a bad sync field and a legitimate concurrent edit to
+   `operatorNote` in one write guarded by the baseline ETag; point-read and
+   verify the resulting body and ETag.
+3. Attempt to restore only `syncStatus` using the now-stale baseline ETag.
+   Require HTTP 412 and a point read proving the entire body and current ETag
+   are unchanged. Only then patch `syncStatus` using the exact ETag verified
+   in that read. Point-read to confirm the repair, preserve the competing
+   `operatorNote` and all other application fields, and verify a new ETag.
+   Stop on any unexpected state, throttling, or repair conflict; do not
+   refresh an ETag and retry a write.
+4. Record the resource scope, HTTP outcome, ETags, field comparisons, and
+   TTL disposition outside source control. The synthetic fixture expires
+   one hour after its last successful write; physical removal is asynchronous.
+
+`Games`, the dev API and Function App, the source apps, Azure access
+assignments, and production are out of scope. The account remains on
+periodic backup (four-hour interval, eight-hour retention, geo-redundant).
+This rehearsal tests selective repair only, not backup restore, production
+recovery objectives, or Durable restart behavior.
+
+**Validation checklist (incremental Bicep):** Compile and lint the
+session-local `dev-cosmos-recovery-rehearsal.bicep`; run ARM provider
+validation and what-if against the approved resource group. Verify the
+exact child resource, TTL, and partition key and reject all unexpected
+changes. No app/runtime or role assignments are part of this deployment.
+
+**Validation proof:** `az bicep build` and `az bicep lint` passed. The
+standalone Bicep validation helper passed CLI, subscription authentication,
+compile, ARM validate, and what-if. The helper's text count included the
+legend; machine-readable `az deployment group what-if` with
+`--mode Incremental --validation-level Provider --no-pretty-print` at
+`2026-12-29T05:50:29Z` confirmed exactly one `Create`, the approved child
+container with `/id` and TTL 3600.
+No existing resource change or dedicated throughput was present in the
+preview. The compiled template has only one deployable resource and no RBAC
+changes. The rehearsal deploys no Node.js app or runtime configuration.
+
+**Execution proof:** Incremental deployment `functions-net10-recovery-rehearsal`
+succeeded at `2026-12-29T05:53:16Z`. ARM reported only the approved container
+creation. Readback confirmed partition key `/id`, TTL 3600, no dedicated
+throughput offer, and the same database autoscale maximum of 1,000 RU/s.
+`Games` still reported `/id` and no default TTL.
+
+At `2026-12-29T05:54:09Z`, the one-fixture rehearsal passed. The stale
+`If-Match` returned HTTP 412; point readback showed the competing document
+and ETag were unchanged. A patch with the verified current ETag restored
+only `syncStatus`; readback matched the write receipt, reported a new ETag,
+and preserved `operatorNote` and all unrelated fields. No explicit deletion,
+app setting change, or Functions invocation was performed. The fixture was
+scheduled to expire at `2026-12-29T06:54:10Z`; physical removal has not been
+observed. The container stays in place. Detailed operation evidence is in
+the session's `dev-cosmos-recovery-rehearsal.jsonl` journal.
+
+### Bounded ranked write rehearsal
+
+**Status:** Passed. One new dev game verified, and `IdsPerPage=1000`
+was restored and independently verified.
+
+**Scope:** Existing .NET 10 Flex release from run 854 on
+`gamer-uncle-dev-function-flex` (West US, `gamer-uncle-dev-rg`, Visual Studio
+Enterprise Subscription `e1a26719-3504-42e4-bc8c-05aa63259e4b`). Use the
+existing isolated hub `GamerUncleDevNet10Flex` and dev Cosmos `Games`.
+No deployment, starter changes, source changes, or production operations.
+
+**Candidate:** `bgg-421006`, The Lord of the Rings: Duel for Middle-earth.
+BGG's XML API returned a base board game with 23,897 votes and an 8.35035
+average (thresholds: 50 and 5.0). A dev Cosmos point read returned 404.
+Preflight found all five starters disabled, `IdsPerPage=1000`, matching hub
+settings, nine completed orchestrations, and five queues reporting zero.
+
+1. Recheck the target, five disabled starters, idle hub, and document
+   absence. On the dev Flex app only, lower `IdsPerPage` from `1000` to `1`;
+   confirm the exact setting, unchanged other settings, and a distinct
+   ready host before proceeding. The setting change can recycle dev workers.
+2. Submit exactly one `GameSyncRankedStart` invocation on that app using
+   `{"StartPage":421006,"EndPage":421006}`. At a verified page size of one,
+   page `421006` maps to the single ID `421006`. Never send empty or fallback
+   input; no retries on an uncertain POST. The existing disabled flags stay
+   in place. Only one new `bgg-421006` document is expected.
+3. Verify the exact scan range, terminal status, one matching upsert, and
+   Cosmos point read plus unchanged dev API readback. Restore `1000` after
+   all work is terminal and the isolated queues are empty; verify the
+   restored setting, healthy host, and five disabled starters. If submission
+   is uncertain or the run misses the 10-minute deadline, do not replay,
+   terminate, or restore while work may still be active. Inspect and report
+   the true state. The new game remains in dev; deletion is out of scope.
+
+This tests the ranked write path only, not an in-flight restart, continuation,
+or failure recovery. It consumes one bounded dev invocation and ordinary
+BGG/Cosmos requests; no new Azure resources or service capacity are needed.
+
+**Execution proof:** The operator approved the exact scope. A distinct
+running dev host was verified at cap `1` before the sole request at
+`2026-12-29T06:33:51Z`. Instance `053551e7c392448a95d0f01bb31b76ac`
+completed at `06:33:57Z`. The first status GET returned HTTP 202 (in progress);
+observation resumed against the same instance, with no second POST.
+Telemetry recorded the exact one-ID scan, one attempted upsert, and one
+successful upsert of `bgg-421006`. A Cosmos point read verified the new
+document, and the unchanged dev API returned HTTP 200 with all 14 checked
+fields matching.
+
+All work was terminal and the hub queues empty before the only restoration
+request at `06:35:26Z`. The cap returned to `1000`, with the other settings
+unchanged. The uptime-based readiness check could not establish startup
+time, so startup was verified separately in AppTraces: the host seen at
+`06:38:50Z` had a `Job host started` event at `06:37:24Z`. Live readback
+confirmed the restored cap, Running status, 13 functions, five disabled
+starters, ten terminal orchestration instances, and five empty queues.
+No source or production changes. Session journals:
+`dev-flex-ranked-write-421006.jsonl` and `dev-flex-ranked-write-421006.observe.jsonl`.
+
+### Remaining dev workload validation batch
+
+**Status:** Automated validation, cloud activity-failure handling, and
+cloud continuation passed. The paused instance resumed across an app
+restart with zero writes. Failure of the Durable worker itself was not
+exercised; the original Durable worker processed the resumed orchestration.
+
+- The unchanged API functional suite passed all 45 reported tests against
+  the dev endpoint, with the pipeline's usual voice exclusion. Existing
+  Functions contract, continuation, ranked and activity-failure tests
+  passed 31/31.
+- Built exact source snapshots `df61b45` (.NET 8) and
+  `08a6145f69044e780e9ee2934f9e090918e5537a` (.NET 10 Functions release)
+  separately. Nine paired synthetic payload fixtures matched, including
+  request/response fields, orchestration/activity inputs, document shape,
+  numeric values, nested lists, and UTC timestamps. This is local payload
+  evidence, not a cloud replay test.
+
+**Approved live scope:** `gamer-uncle-dev-function-flex` (West US,
+`gamer-uncle-dev-rg`, Visual Studio Enterprise Subscription
+`e1a26719-3504-42e4-bc8c-05aa63259e4b`), release run 854 and hub
+`GamerUncleDevNet10Flex`. All five starters stay disabled. No deployments,
+source/production changes, Cosmos writes, permission changes, or fault
+injection against shared dependencies.
+
+1. **Ranked failure and host restart.** Recheck an idle isolated hub and
+   point-read all five existing games (`bgg-1` through `bgg-5`, all verified
+   qualifying in BGG). Snapshot their ETags. Set `IdsPerPage=1` from `1000`
+   and confirm a ready replacement host and unchanged other settings. Send
+   one well-formed `GameSyncRankedStart` request,
+   `{"StartPage":0,"EndPage":5}`. Page 0 deliberately triggers the activity's
+   input exception before any BGG request; pages 1–5 scan only the five
+   existing IDs. Require the expected failed activity plus a successful
+   checkpoint and remaining work before suspending that instance. Require
+   confirmed `Suspended` status and no other work before restarting the app
+   once. After a different host is verified healthy, resume the same
+   instance once, never call the orchestration restart endpoint. Verify the
+   original history and checkpoint, each remaining page exactly once, no
+   upserts, and unchanged ETags. If the run finishes before suspension, do
+   not restart or resubmit; record restart as inconclusive. Restore
+   `IdsPerPage=1000` only after terminal status and an idle hub; verify
+   restoration and starter flags.
+2. **High-signal continuation.** After the first case is accounted for and
+   the cap is restored, send one `GameSyncHighSignalStart` request covering
+   only IDs `420032`–`420033`, with `ChunkSize=1`, `MaxChunksPerCycle=1`,
+   `MinVotes=2147483647`, `MinAverage=10`, and `MinBayes=10`. The no-write
+   filter rejects absent `bgg-420032` (one vote); existing Vantage
+   (`bgg-420033`) must be skipped. Verify the same parent continues at
+   `420033`, exactly two distinct one-ID child chunks, terminal status, no
+   upserts, unchanged Vantage ETag, and `bgg-420032` still absent.
+
+Do not repeat uncertain requests, change access, or terminate/purge work.
+Apply the ten-minute deadline per instance and stop on unexpected scope,
+state, or writes. The activity input failure is deliberate and bounded;
+it does not simulate a real Cosmos or BGG outage. Rollback, backup
+readiness, and production cutover remain separate.
+
+**Execution proof (2026-12-29 UTC):**
+
+- Ranked instance `f35fbdc19fdd41f181a19c523d423cb5` was submitted once at
+  `07:09:54Z`. Its history recorded one failed activity before page 1, then
+  the page-1 result and one existence check. The instance was confirmed
+  `Suspended` with remaining work. The single ARM app restart succeeded at
+  `07:10:17Z`. The old HTTP host stopped and a different HTTP host started
+  at `07:12:45Z`. Readback on the new host found the original suspended
+  instance and unchanged checkpoint.
+- One resume was accepted at `07:14:48Z`. The same instance completed at
+  `07:15:00Z`, within ten minutes of submission. Durable history and
+  telemetry showed each page 1–5 exactly once, with pages 2–5 after resume.
+  No upserts or document changes were observed. Crucially, orchestration
+  telemetry shows the same Durable host instance ID
+  `14b6aaa5-6858-4bb2-b4c1-2a69e405d3f6` before and after the app restart.
+  This verifies checkpoint survival and same-instance resume across the
+  HTTP host recycle, not recovery after losing the Durable worker itself.
+- `IdsPerPage=1000` and the other original settings were verified by
+  `07:18:03Z`, with a Running host, 13 functions, five disabled starters,
+  and empty queues. Only then was high-signal parent
+  `cb65788839514519b74fd3cb0f9ed963` submitted once. AppTraces recorded
+  `ContinuedAsNew: True` at `07:18:26Z`, and the same parent completed at
+  `07:18:27Z` with input advanced to `420033`. Its two child executions
+  covered exactly `420032` and `420033` once each and reported zero
+  writes. `bgg-420032` stayed absent and all six existing fixture ETags
+  were unchanged. Final idle and settings checks passed; no source or
+  production changes were made.
+
+Detailed evidence is in the session's `dev-flex-workload-rehearsal*.jsonl`
+journals, `dev-api-unchanged-validation.trx`,
+`functions-workload-contract-validation.trx`, and the paired payloads under
+`functions-contract-pair`.
+
+### Recovery and production promotion preflight
+
+**Status:** Read-only preflight complete (2026-12-30 UTC). No Azure changes,
+restore request, pipeline run, or cutover was made during preflight. The
+separately approved dev worker rehearsal subsequently passed; production,
+restore, and promotion remain unapproved.
+
+#### Dev worker recovery and rollback
+
+The existing .NET 10 app `gamer-uncle-dev-function-flex` is Running in
+West US (`gamer-uncle-dev-rg`, Visual Studio Enterprise Subscription
+`e1a26719-3504-42e4-bc8c-05aa63259e4b`). All five starters are disabled,
+the ranked cap is `1000`, and the isolated `GamerUncleDevNet10Flex` status
+read showed 14 terminal and zero active instances. The operator has ARM
+stop/start permissions on this app. Both legacy apps are still Running.
+
+- Reuse the no-write ranked fixture, not the failure case already covered:
+  under a verified temporary `IdsPerPage=1`, submit one request for pages
+  `1`–`5` (IDs `1`–`5`). Before submission recheck the five existing Cosmos
+  documents and record their ETags, require the isolated hub idle, verify
+  a fresh host at the cap, and keep starters disabled. Pause only after a
+  successful scan and existence-check checkpoint with pages remaining.
+  If that checkpoint cannot be observed, do not repeat or stop the app.
+- Record the processing Durable worker's host ID from instance-correlated
+  telemetry. Once this instance alone is confirmed suspended, stop **only**
+  the dev Flex app once and verify ARM `Stopped` and shutdown of that
+  Durable worker, not just the HTTP host. Start the same app once, preserving
+  its storage and settings. After host readiness and checkpoint readback,
+  resume the same instance once. Require continuation on a **different
+  Durable worker**, one successful scan per page, unchanged ETags, and no
+  upserts. If worker identity is not proven, mark that portion inconclusive;
+  do not force another recycle or edit leases, queues, or history.
+- Agree stop/start and drain deadlines, and a recovery action to get the
+  test app Running and resume the known instance if the evidence gate is
+  inconclusive. Reconcile uncertain responses by reading state before
+  acting; never blindly retry, purge, or terminate. Restore `1000` only
+  after the instance is terminal and queues are empty; verify all flags.
+- In the same session, walk through rollback and duplicate-start controls:
+  inventory source callers, timer configuration, artifact, and hub; show
+  which starts must be blocked and how to drain and account for an active
+  instance without touching the other hub. A disabled Function can still
+  be invoked with an app master key, so freeze manual master-key starts
+  as well as ordinary callers. This read-only walkthrough does not prove
+  an actual handoff. Any source flag, caller, or timer change requires
+  separate approval; never enable both schedules. Returning to .NET 8 is
+  a temporary risk-accepted rollback, not a supported steady state.
+
+**Approved dev execution (2026-12-30 UTC):** One ranked run
+`de0775d1604b491581a47b55862a43a9` started at `01:07:53Z` with cap `1`.
+The first page and existence check completed before the same instance
+was suspended. The old Durable host `9b6a244d-f0ca-4379-94ae-1283c45bd1d7`
+logged `Job host stopped` at `01:10:32.859Z`, after ARM confirmed
+`Stopped`. Azure Activity Log recorded one successful stop and one
+successful start. The original suspended checkpoint was verified after
+start and the instance resumed once. Durable host
+`041d1df6-8947-4d03-ace0-675edd39faa1` processed pages 2–5 and logged
+completion at `01:13:06.505Z`. No page repeated, none of the five fixture
+ETags changed, and the correlated window contained no upsert traces.
+The runner's telemetry wait expired; a read-only follow-up query verified
+the exact worker transition and all five scans without repeating work.
+By `01:15:58Z` the original settings including `IdsPerPage=1000`, 13
+functions, and five disabled starters were restored and verified, with
+15 terminal instances and empty queues. Session journal:
+`dev-flex-worker-recovery.jsonl`.
+
+**Read-only rollback walkthrough:** The legacy dev app still reports
+`DOTNET-ISOLATED|8.0`, no starter-disable, hub, or timezone override, and
+repository references still target it for alert deployment and isolation
+checks. The source hub defaults to `DurableFunctionsHub` per source
+configuration. The ARM deployment list returned no entries, so the
+exact retained legacy deployment package and any external/manual callers
+remain to be inventoried before an actual handoff. No source change,
+cutover, or live duplicate-start test was performed.
+
+#### Cosmos recovery
+
+Live control-plane metadata confirms periodic geo-redundant backups every
+four hours, with eight hours of retention in dev and 24 hours in prod.
+Both accounts write in West US 3. Prod `Games` is the sole container in its
+database, uses `/id`, and has dedicated autoscale (1,000 RU/s maximum);
+dev restore scope is its entire shared-throughput database. Azure Support
+restores to a **new** account in the source write region, not in place or
+into the dev rehearsal container. The signed-in principal has ARM support
+ticket and Cosmos account write permissions, and `Microsoft.Support` is
+registered. These do not establish technical-support entitlement or time
+to restore. On 2026-12-30 UTC, the operator confirmed technical-support
+coverage for this subscription; no request was opened. The named restore
+requester and recovery objectives are not yet recorded. The operator
+deferred the isolated restore decision until recovery objectives are
+known. A four-hour cadence is not a guaranteed recovery point; restore
+duration depends on support and data size and is not measured.
+
+Record owner-approved maximum data loss (RPO) and downtime (RTO), the
+rollback-retention window, and the decision on an isolated dev restore
+rehearsal before approving production writes. For a restore, prepare the
+account/database/container, precise UTC recovery time, and request for
+network isolation. Confirm the new account's network controls and Entra
+access before inspecting data; they are not inherited. Microsoft advises
+contacting Support within eight hours of accidental corruption and
+increasing retention to at least seven days as soon as possible; any
+planned retention change, support request, restore cost, or cleanup needs
+separate approval. The earlier ETag exercise proved selective repair only.
+Keep a secure per-ID before/after body and ETag record for canary writes;
+app rollback does not undo data changes.
+
+References: [periodic backup behavior](https://learn.microsoft.com/azure/cosmos-db/periodic-backup-restore-introduction)
+and [requesting a restore](https://learn.microsoft.com/azure/cosmos-db/periodic-backup-request-data-restore).
+
+#### Exact-artifact promotion and production sequence
+
+[Run 854](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=854)
+is retained and succeeded from `main` at `08a6145f69044e780e9ee2934f9e090918e5537a`.
+Downloaded its `dropFunction` build artifact read-only and independently
+matched the ZIP bytes and sidecar to the dev release SHA-256
+`894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4`.
+The timeline shows that `DevDeployApi`, `FunctionalTestsDev`, and
+`FunctionsValidationDev` were skipped. The current evidence stage depends
+on successful `FunctionalTestsDev`, which depends on `DevDeployApi`.
+The ordinary API path can proceed to unrelated production stages; do not
+queue it just to unblock Functions. A new build from the same commit is
+not proof of identical ZIP bytes.
+
+The local [`pipelines/functions-promotion.yml`](../pipelines/functions-promotion.yml)
+defines a separate manual-only, `main`-only promotion run. It imports the
+retained classic build artifact from pipeline `2`, build `854`, validates
+successful `main` provenance and the dev deployment stage, and verifies
+the ZIP against a read-only SHA-256 independent of its sidecar. Read-only
+ARM metadata confirmed the active dev deployment ID
+`55d78e0e-fd95-45e3-a4e2-4e24e91ba0a0`; the run 854 hash log and deployment
+record support this pin. The pipeline checks that deployment before and
+after the unchanged API suite, not by granting blob access or claiming an
+independent read of the bytes from the running host.
+
+The same verified files are republished as the new run's `dropFunction`.
+The run requires a secure dev evidence reference and a named manual review,
+then a separate, default-off production code gate that reuses the target
+guard and rehashes the ZIP. There are no API, mobile, or alert deployments,
+sync starts, or scheduling changes. Existing pipeline behavior and gates
+are unchanged. This YAML is prepared for review on `users/rajsin/v4.0.13`;
+registration, resource authorizations and any execution are separate
+decisions. It has not been registered or run. The runtime boundary remains
+unverified until the new pipeline
+identity can read the retained build and perform the dev attestation.
+Azure DevOps expanded both production opt-in choices in preview-only mode;
+the existing pipeline regression suite passed (53 tests). No run was
+created by either preview.
+
+Production `gamer-uncle-prod-function` is Running on Linux Y1/.NET 8 with
+no explicit starter disables. No production Flex app exists. Prepare a
+separate production IaC preview for the proposed West US FC1 replacement
+in `gamer-uncle-prod-rg`, with isolated storage/hub, least-privilege identity,
+and all starters disabled; refresh regional capacity, scope, costs, and
+service-connection access before approval. The proposed storage name
+`gameruncleprodflexsa` was available when checked, not reserved.
+
+After the dev recovery and promotion gates: approve provisioning and
+disabled code deployment separately; confirm backup and ownership; block
+new legacy starts and drain the old hub without stopping its workers;
+then approve a canary of at most five explicit IDs, a completion deadline
+(proposed ten minutes), and numeric abort limits. Observe for the agreed
+window (proposed minimum 60 minutes) and complete a bounded ranked
+equivalent before switching callers/alerts and enabling Flex scheduling
+only. The legacy production cron and lack of timezone override imply a
+nominal `2027-01-01T00:00:00Z` occurrence; check timer status and avoid
+overlapping the scheduled work rather than rushing the approval gates.
+Retain source state for rollback; cleanup is separately approved.
