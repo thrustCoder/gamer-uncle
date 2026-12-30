@@ -64,7 +64,8 @@ stages:
         }
         $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
         $uri = "$($env:SYSTEM_COLLECTIONURI)$($env:SOURCE_PROJECT)/_apis/build/builds/$env:SOURCE_BUILD"
-        $build = Invoke-RestMethod "${uri}?api-version=7.1" -Headers $headers -MaximumRedirection 0 -TimeoutSec 30
+        # Build API 7.x omits keepForever; use 6.0 to verify retention explicitly.
+        $build = Invoke-RestMethod "${uri}?api-version=6.0" -Headers $headers -MaximumRedirection 0 -TimeoutSec 30
         if ($build.id -ne [int]$env:SOURCE_BUILD -or $build.definition.id -ne [int]$env:SOURCE_PIPELINE -or
             $build.repository.id -ne 'thrustCoder/gamer-uncle' -or $build.repository.type -ne 'GitHub' -or
             $build.sourceBranch -cne 'refs/heads/main' -or $build.sourceVersion -cne $env:SOURCE_COMMIT -or
