@@ -134,13 +134,21 @@ stages:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           function Confirm-DevRelease {
-              $url = 'https://management.azure.com/subscriptions/e1a26719-3504-42e4-bc8c-05aa63259e4b/resourceGroups/gamer-uncle-dev-rg/providers/Microsoft.Web/sites/gamer-uncle-dev-function-flex/deployments?api-version=2024-04-01'
-              $inventory = az rest --method get --url $url --output json --only-show-errors | ConvertFrom-Json
-              $active = @($inventory.value | Where-Object { $_.properties.active -eq $true })
-              if ($inventory.nextLink -or $active.Count -ne 1 -or
-                  $active[0].properties.id -ne $env:EXPECTED_DEV_DEPLOYMENT -or
-                  $active[0].properties.status -ne 4 -or $active[0].properties.complete -ne $true -or
-                  $active[0].properties.remoteBuild -ne $false) {
+              # The ARM deployment proxy can append HTML; query the exact SCM record with Entra auth.
+              $token = az account get-access-token --resource https://management.azure.com/ `
+                  --query accessToken --output tsv --only-show-errors
+              if ([string]::IsNullOrWhiteSpace($token)) { throw 'Dev deployment metadata token unavailable.' }
+              try {
+                  $url = "https://gamer-uncle-dev-function-flex.scm.azurewebsites.net/api/deployments/$env:EXPECTED_DEV_DEPLOYMENT"
+                  $active = Invoke-RestMethod $url -Headers @{ Authorization = "Bearer $token" } `
+                      -MaximumRedirection 0 -TimeoutSec 30
+              }
+              finally {
+                  Remove-Variable token
+              }
+              if ($active.id -cne $env:EXPECTED_DEV_DEPLOYMENT -or $active.active -ne $true -or
+                  $active.status -ne 4 -or $active.complete -ne $true -or
+                  $active.remoteBuild -ne $false -or $active.site_name -cne 'gamer-uncle-dev-function-flex') {
                   throw 'The pinned, successful run 854 deployment is no longer the verified active dev release.'
               }
               & ./pipelines/scripts/verify-functions-flex.ps1 -VerifyHost

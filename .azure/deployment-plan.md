@@ -934,3 +934,57 @@ retaining API 7.1 for timeline and every provenance/hash/approval guard.
 The exact corrected PowerShell block passed against authenticated,
 read-only build and timeline responses. Publication and a new verification
 run are still pending; nothing was deployed or synced.
+
+### Promotion verification after retention fix
+
+**Status:** Source provenance and artifact verification passed; dev release
+attestation is blocked by malformed ARM metadata. PR #172 merged as
+`56d027cd38c00b35a3a344dc3351354398d16ebe`. Reuse pipeline 4 and its
+already-scoped dev connection authorization, pin this merged revision,
+set `deployProduction=false`, and skip evidence review and production
+deployment. No infrastructure, app setting, sync, or access change is
+part of this retry.
+
+Run 861 used the merged revision and skipped both later stages, but failed
+the provenance guard at `2026-12-30T04:18:21Z`. Readback through both API 6.0
+and Azure CLI then reported source build 854 with `keepForever=false`,
+although its artifacts and all other expected provenance fields were
+present. No cause for the different retention state is established.
+The guard was not bypassed and API tests did not start.
+
+The operator explicitly approved retaining only build 854 indefinitely
+and retrying dev verification. Updated only its `keepForever` flag to
+`true` through Build API 6.0 and verified the successful completed state
+and pinned source commit were unchanged; no rebuild was requested.
+Queued [run 862](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=862)
+once with the same merged revision, production off, and evidence and
+production stages skipped. It failed at `2026-12-30T04:23:07Z`.
+
+Run 862 successfully verified retained-build provenance, downloaded
+`dropFunction`, matched the independently pinned ZIP hash, and extracted
+the expected metadata. It then failed before API tests because the ARM
+`sites/.../deployments` response contained JSON followed by an HTML error
+page despite HTTP 200 and a JSON content type. The exact deployment GET
+and newer API versions returned the same malformed shape under operator
+credentials. No malformed or partial response was accepted, no approval
+was bypassed, and both later stages were skipped. Response evidence and
+request IDs are saved outside Git in
+`dev-flex-deployment-metadata-invalid-response.*`.
+
+A read-only alternative succeeded: the existing app's SCM endpoint at
+`/api/deployments/55d78e0e-fd95-45e3-a4e2-4e24e91ba0a0` returned valid
+JSON using an Entra bearer token from the existing Azure login. The exact
+deployment ID, site name, active status, successful completion, and
+`remoteBuild=false` all matched. The local pipeline correction uses that
+single explicit SCM route, rejects redirects, and preserves every
+deployment field check and the original runtime/isolation/discovery guard.
+It does not use storage account keys or grant new access.
+
+The exact corrected attestation function and the existing 13-function
+host guard passed against the real dev app under operator credentials;
+the subscription was pinned per command without changing global CLI
+configuration. Azure DevOps expanded the correction in dev-only preview,
+and the existing pipeline regression suite passed 53 tests. Execution
+under the service connection still requires publishing/merging this
+correction and a separately authorized retry. No deployment or sync was
+performed by either verification run.
