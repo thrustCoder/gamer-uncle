@@ -988,3 +988,194 @@ and the existing pipeline regression suite passed 53 tests. Execution
 under the service connection still requires publishing/merging this
 correction and a separately authorized retry. No deployment or sync was
 performed by either verification run.
+
+### Promotion verification after SCM attestation fix
+
+**Status:** Passed under the CI service connection after PR #173 merged
+as `18034d20b61b56cd26fc8b43e637d505002ff016`. Build 854 is explicitly
+retained and pipeline 4 still has only its scoped dev connection permission.
+Pin the merged revision, keep `deployProduction=false`, and skip evidence
+review and production deployment. This request does not authorize any
+deployment, sync, settings, retention, or permission change.
+
+[Run 866](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=866)
+succeeded at `2026-12-31T05:54:37Z` on the pinned merge revision.
+Only `VerifyDev` executed; `ReviewFunctionsEvidence` and
+`DeployDisabledProductionFunctions` were skipped, with production off.
+Source-build provenance, retained artifact download, and the independently
+pinned SHA-256 checks all passed.
+
+The existing dev service connection authenticated to SCM and verified the
+pinned active deployment `55d78e0e-fd95-45e3-a4e2-4e24e91ba0a0` before
+and after the API suite. Both host guards reported Running status and all
+13 expected functions with the five starters disabled. The unchanged dev
+API suite passed 45/45 in the normal pipeline profile, and the test-results
+task successfully published all 45 results as test run 1244. The operator
+PAT could not separately query the Test API (HTTP 401); counts and persisted
+publication were verified through the successful task logs without changing
+permissions.
+
+Downloaded the republished `dropFunction` from run 866 and independently
+verified that its 22,223,701-byte ZIP and sidecar both match the original
+run 854 SHA-256:
+`894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4`.
+This verifies the new pipeline's runtime authorization and artifact path.
+It is not the manual evidence-review decision or production deployment
+approval. No deployment, sync, source change, or new permission was part
+of run 866. Production provisioning, recovery objectives/restore disposition,
+the live rollback handoff, and cutover approvals remain open.
+
+### Production Flex infrastructure and recovery sign-off
+
+**Status:** Validated (template and preview only). Preparation is complete;
+no production resource, permission, code, scheduling, or data change is
+authorized yet.
+
+**Proposed target:** Visual Studio Enterprise Subscription
+`e1a26719-3504-42e4-bc8c-05aa63259e4b`, existing `gamer-uncle-prod-rg`,
+West US. Reuse the narrow, validated dev Bicep pattern; this is not a new
+application or a Durable storage-provider migration.
+
+| Component | Proposed configuration |
+|---|---|
+| Empty replacement | `gamer-uncle-prod-function-flex`, Linux .NET 10 isolated; all five starters disabled before code |
+| Hosting | `gamer-uncle-prod-flex-plan`, FC1, 2,048 MB, max one on-demand instance per scaling group, no always-ready instances |
+| New storage | `gameruncleprodflexsa`, Standard LRS, TLS 1.2+, HTTPS, no shared-key or anonymous access |
+| Deployment container | Private `function-releases`; same account also isolates host and Durable state from the legacy app |
+| Durable hub | `GamerUncleProdNet10Flex`; both hub settings agree with the packaged `%DurableTaskHubName%` reference |
+| Existing identity | `gamer-uncle-prod-function-uami`; reuse existing Cosmos data and telemetry access |
+| Dependencies | Existing prod Cosmos `Games`, App Insights, and `BggApiBearerToken` via a Key Vault reference; no plaintext secret |
+| New role assignments | Blob Data Owner, Queue Data Contributor, and Table Data Contributor on the new storage only; Key Vault Secrets User on the one BGG secret |
+| Preserve production defaults | `Production`, `SyncGameCount=500`, `RankedSyncPages=70`, `IdsPerPage=1000`; preserve schedules in the artifact |
+
+Read-only checks on 2026-12-31 UTC found both proposed globally unique
+app/storage names available and no existing production Flex app/plan.
+The existing production identity has Cosmos DB Built-in Data Contributor
+and Monitoring Metrics Publisher assignments. The enabled BGG secret exists
+in the RBAC-enabled production vault. Cosmos public network access is
+enabled, with no IP or virtual-network filters; no networking change is
+proposed. Legacy app, plan, identity roles, Cosmos, vault, API, and alerts
+are not deployment targets. Names are checked, not reserved.
+
+The expected incremental preview is nine creates: storage account, blob
+service, private container, FC1 plan, Function App, and four narrowly
+scoped role assignments. Require no modifications/deletions to existing
+resources; inspect actual what-if before approving apply.
+
+**Preparation only after approval:** Generate `infrastructure/functions/prod-flex.bicep`,
+compile/lint it, validate its exact resource scope and existing references,
+and obtain a provider-level incremental what-if. Do not apply it or grant
+roles. Initial quota/price lookups returned a region-selection form and
+no retail meters under ARM SKU `FC1`; neither represented zero usage or
+zero cost. The subsequent capacity and mapped retail-meter evidence is
+recorded below and must be refreshed before apply. No new Cosmos, API,
+telemetry workspace, or always-ready compute is proposed; storage/transactions/logging and
+future on-demand execution can still add cost. The allowed budget and
+current regional capacity remain apply prerequisites.
+
+**Recovery decisions required before production writes:** Confirm maximum
+acceptable data loss (RPO), restoration downtime (RTO), named restore and
+rollback owner, legacy retention window, and the decision on an isolated
+dev backup-restore rehearsal. Propose a four-hour data-loss target and a
+24-hour restoration target for discussion only, not a measured capability
+or Azure guarantee; current four-hour periodic backups and Support-based
+restore do not establish those objectives. Propose retaining the old app,
+artifact, and history for seven days after cutover, with starters disabled;
+cleanup still requires separate approval. Keep the already-verified
+per-document snapshot/ETag controls for bounded canary writes. If the
+objectives or restore disposition remain undecided, preparation can
+continue but production writes stay blocked.
+
+The operator confirmed the proposed subscription/West US target and
+preparation-only scope, selected four-hour RPO and 24-hour RTO targets
+subject to validation, and approved seven days of retained legacy resources
+after cutover. The operator also requested preparation of an isolated dev
+backup-restore proposal, with no Support request or restore action yet.
+These decisions do not establish achieved RPO/RTO or authorize production
+provisioning or writes.
+
+**Validation checklist:** All validation checks pass only after Bicep
+compilation/lint, provider-level incremental validation and what-if, exact
+resource/role scope review, and applicable policy review. The deployment
+is .NET 10 only; it creates no Node.js runtime. Require nine approved
+creates with no modification/deletion of existing resources. An apply
+still requires fresh capacity/cost review and explicit operator approval.
+
+**Validation proof:** `prod-flex.bicep` compiled and linted. The standalone
+Bicep validation helper passed CLI/authentication, compile, ARM validation
+and what-if. Its text count included the legend; the machine-readable
+Provider-level Incremental preview at `2026-12-31T06:46:47Z` confirmed
+exactly nine creates and zero existing-resource modifications or deletions.
+The exact five ordinary resource IDs, four role definitions/scopes, and
+live production identity binding passed the session's fail-closed preview
+check. Production source matches the reviewed dev template with only the
+approved names, environment and sync-default substitutions.
+
+ARM redacts app settings and identity, omits some defaults and leaves
+reference expressions unresolved in what-if. Those fields were checked
+against the compiled template and independently read existing identity,
+not declared to be live on the uncreated app. Verify actual identity,
+Key Vault reference resolution, settings, zero functions, and all five
+disabled starters immediately after any separately approved bootstrap
+and before code deployment. Static review found only the four intended
+data-plane grants: three on the new storage and one on the existing
+secret; no new Cosmos/telemetry grants are needed. Applicable policy review retained
+MFA write/delete protections; the West Europe restriction does not match
+West US. The selected resource changes introduce no Node.js runtime.
+
+**Capacity refresh:** The Azure Portal Flex diagnostic, submitted with
+`westus` selected, reported a quota of 250 cores / 512,000 MB and
+"No action needed. Current usage is within limits." Its quota row displayed
+`12/31/2026 05:54:05`. This is sampled output, not reserved capacity; numeric
+usage was not inferred from missing samples. No quota increase or provider
+registration was requested. Refresh before apply and execution. Evidence:
+session `prod-flex-capacity-cost-preflight.json`,
+`prod-flex-what-if.json`, and `prod-flex-preview-verified.json`.
+
+**Retail compute estimate:** The FC1 ARM SKU maps to the Flex Consumption
+`On Demand` retail meters, not a retail SKU named FC1. Current West US
+USD pricing returned $0.000037 per GB-second and $0.000004 per ten
+executions after the zero-priced tiers. One aggregate hour at 2 GB is
+$0.2664 before execution-count charges, allowances/credits, storage,
+transactions, and telemetry. This is a usage illustration, not a monthly
+budget or a guaranteed cost ceiling. No always-ready tier is configured.
+
+#### Isolated dev periodic-backup restore proposal
+
+This is preparation only: do not open a Support case, modify retention,
+create a restore account, grant access, or change any app configuration.
+
+1. Use the dev account `gamer-uncle-dev-cosmos` in West US 3, not production.
+   Because its database uses shared throughput, request the complete
+   `gamer-uncle-dev-cosmos-container` database into a new isolated account;
+   the recovery container is included, not a destination for an Azure
+   backup restore. Do not precreate the destination account or overwrite
+   either existing account. Confirm the final new account/RG, naming,
+   network isolation, throughput, budget, operator, and cleanup scope with
+   Support and the owner before approving the request.
+2. Select a recent clean snapshot within the actual retained window,
+   confirmed by Support. Do not request the historical December 29 test
+   time after its eight-hour retention has elapsed. Propose temporarily
+   extending dev retention to seven days before the request so the
+   selected backup survives Support processing; this policy/cost change
+   and restoration of the original policy require separate approval.
+3. Keep the source unchanged. Capture at most five agreed document
+   snapshots and ETags securely before and after the selected backup
+   window. Establish that each compared source document was unchanged
+   across that window; compare application fields on the restored target,
+   not account-specific system ETags/IDs. The existing app must never
+   point at the restored account. Ask for the new account without network
+   access, then verify approved networking and separately approved,
+   read-only Entra access before comparing records; these controls are
+   not inherited from the source.
+4. Record the Support-confirmed restore point and the start-to-verified-read
+   wall-clock duration, including Support and access setup. Evaluate
+   observed recovery-point lag against the four-hour target and verified
+   restoration time against the 24-hour target. Do not claim either target
+   achieved from backup configuration or the earlier ETag-only rehearsal.
+5. Budget for an additional account, restored data/index storage, provisioned
+   throughput and any extra backup copies; do not assume the source's free
+   tier applies to the destination. Retain the evidence and request
+   separate cleanup approval for only the new recovery resources. No
+   deletion of source data, automatic repair, or production rollback is
+   part of this proposal.
