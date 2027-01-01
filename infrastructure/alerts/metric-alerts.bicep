@@ -162,7 +162,9 @@ resource cosmosRuAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
 // ============================================================================
 // Alert #13 — Function Execution Failures (Sev2)
 // ============================================================================
-resource functionFailureAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+// Flex Consumption doesn't expose the legacy Http5xx site metric. Prod uses
+// the role-scoped log alert in log-alerts.bicep; retain this metric alert for dev.
+resource functionFailureAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!isProd) {
   name: 'gamer-uncle-${environment}-function-failures'
   location: 'Global'
   properties: {

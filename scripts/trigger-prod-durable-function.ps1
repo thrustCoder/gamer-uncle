@@ -3,7 +3,7 @@
 
 param(
     [string]$ResourceGroup = "gamer-uncle-prod-rg",
-    [string]$FunctionAppName = "gamer-uncle-prod-function",
+    [string]$FunctionAppName = "gamer-uncle-prod-function-flex",
     [int]$SyncCount = 5
 )
 
@@ -44,12 +44,9 @@ try {
 Write-Host "`n3. Getting Function access key..." -ForegroundColor Yellow
 try {
     $masterKey = az functionapp keys list --name $FunctionAppName --resource-group $ResourceGroup | ConvertFrom-Json
-    $accessKey = $masterKey.functionKeys.default
-    
-    if ([string]::IsNullOrEmpty($accessKey)) {
-        Write-Host "⚠️  No default function key found, trying master key..." -ForegroundColor Yellow
-        $accessKey = $masterKey.masterKey
-    }
+    # The production HTTP starter remains disabled; only the master key can
+    # deliberately invoke it for an operator-approved manual run.
+    $accessKey = $masterKey.masterKey
     
     if ([string]::IsNullOrEmpty($accessKey)) {
         Write-Host "❌ Could not retrieve function access key" -ForegroundColor Red
@@ -63,30 +60,21 @@ try {
     exit 1
 }
 
-# 4. Set the SyncGameCount environment variable (optional)
-Write-Host "`n4. Setting SyncGameCount environment variable..." -ForegroundColor Yellow
-try {
-    az functionapp config appsettings set --name $FunctionAppName --resource-group $ResourceGroup --settings "SyncGameCount=$SyncCount"
-    Write-Host "✅ SyncGameCount set to $SyncCount" -ForegroundColor Green
-} catch {
-    Write-Host "⚠️  Failed to set SyncGameCount, continuing with existing value..." -ForegroundColor Yellow
-}
-
-# 5. Trigger the durable function
-Write-Host "`n5. Triggering durable function..." -ForegroundColor Yellow
-$fullUrl = "$functionUrl" + "?code=$accessKey"
-
+# 4. Trigger the durable function without changing app settings
+Write-Host "`n4. Triggering durable function..." -ForegroundColor Yellow
 try {
     Write-Host "   Sending POST request to: $functionUrl" -ForegroundColor White
     Write-Host "   Expected to sync $SyncCount games" -ForegroundColor White
     
-    $response = Invoke-RestMethod -Uri $fullUrl -Method Post -ContentType "application/json" -Body "{}"
+    $body = @{ count = $SyncCount } | ConvertTo-Json -Compress
+    $response = Invoke-RestMethod -Uri $functionUrl -Method Post `
+        -Headers @{ "x-functions-key" = $accessKey } -ContentType "application/json" -Body $body
     
     Write-Host "✅ Function triggered successfully!" -ForegroundColor Green
     Write-Host "   Instance ID: $($response.instanceId)" -ForegroundColor Green
     
-    # 6. Provide monitoring information
-    Write-Host "`n6. Monitoring Information:" -ForegroundColor Yellow
+    # 5. Provide monitoring information
+    Write-Host "`n5. Monitoring Information:" -ForegroundColor Yellow
     Write-Host "   🔍 Application Insights: Check logs for instance ID '$($response.instanceId)'" -ForegroundColor White
     Write-Host "   📊 Portal URL: https://portal.azure.com/#@/resource/subscriptions/$($account.id)/resourceGroups/$ResourceGroup/providers/Microsoft.Web/sites/$FunctionAppName/appInsights" -ForegroundColor White
     Write-Host "   ⏱️  Expected completion time: ~$($SyncCount * 2) seconds (approximate)" -ForegroundColor White

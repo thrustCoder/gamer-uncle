@@ -3,7 +3,7 @@
 
 param(
     [string]$ResourceGroup = "gamer-uncle-prod-rg",
-    [string]$FunctionAppName = "gamer-uncle-prod-function"
+    [string]$FunctionAppName = "gamer-uncle-prod-function-flex"
 )
 
 Write-Host "🔍 Diagnosing Function App Identity Configuration" -ForegroundColor Cyan
@@ -38,11 +38,12 @@ Write-Host "`n3. Checking Managed Identity configuration..." -ForegroundColor Ye
 try {
     $identity = az functionapp identity show --name $FunctionAppName --resource-group $ResourceGroup | ConvertFrom-Json
     
-    if ($identity.type -eq "SystemAssigned") {
+    if ($identity.type -like "*SystemAssigned*") {
         Write-Host "✅ System-assigned managed identity is enabled" -ForegroundColor Green
         Write-Host "   Principal ID: $($identity.principalId)" -ForegroundColor White
         Write-Host "   Tenant ID: $($identity.tenantId)" -ForegroundColor White
-    } elseif ($identity.type -eq "UserAssigned") {
+        $principalId = $identity.principalId
+    } elseif ($identity.type -like "*UserAssigned*") {
         Write-Host "✅ User-assigned managed identity is enabled" -ForegroundColor Green
         Write-Host "   User Assigned Identities:" -ForegroundColor White
         $identity.userAssignedIdentities.PSObject.Properties | ForEach-Object {
@@ -50,6 +51,7 @@ try {
             Write-Host "       Principal ID: $($_.Value.principalId)" -ForegroundColor White
             Write-Host "       Client ID: $($_.Value.clientId)" -ForegroundColor White
         }
+        $principalId = @($identity.userAssignedIdentities.PSObject.Properties)[0].Value.principalId
     } else {
         Write-Host "⚠️  No managed identity configured" -ForegroundColor Yellow
         Write-Host "   Type: $($identity.type)" -ForegroundColor White
@@ -123,13 +125,14 @@ try {
                 
                 # Check RBAC assignments for the function's managed identity
                 Write-Host "`n6. Checking RBAC assignments..." -ForegroundColor Yellow
-                if ($identity.principalId) {
-                    $roleAssignments = az role assignment list --assignee $identity.principalId --scope $cosmosAccount.id | ConvertFrom-Json
+                if ($principalId) {
+                    $roleAssignments = az cosmosdb sql role assignment list --account-name $cosmosAccountName --resource-group $cosmosAccount.resourceGroup | ConvertFrom-Json
+                    $roleAssignments = @($roleAssignments | Where-Object { $_.principalId -eq $principalId })
                     
                     if ($roleAssignments.Count -gt 0) {
                         Write-Host "   ✅ Found RBAC assignments:" -ForegroundColor Green
                         foreach ($assignment in $roleAssignments) {
-                            Write-Host "     - Role: $($assignment.roleDefinitionName)" -ForegroundColor White
+                            Write-Host "     - Role definition: $($assignment.roleDefinitionId)" -ForegroundColor White
                             Write-Host "       Scope: $($assignment.scope)" -ForegroundColor White
                         }
                     } else {
@@ -159,7 +162,7 @@ Write-Host "   az cosmosdb sql role assignment create \\" -ForegroundColor Gray
 Write-Host "     --account-name <cosmos-account-name> \\" -ForegroundColor Gray
 Write-Host "     --resource-group <cosmos-resource-group> \\" -ForegroundColor Gray
 Write-Host "     --scope '/' \\" -ForegroundColor Gray
-Write-Host "     --principal-id $($identity.principalId) \\" -ForegroundColor Gray
+Write-Host "     --principal-id $principalId \\" -ForegroundColor Gray
 Write-Host "     --role-definition-name 'Cosmos DB Built-in Data Contributor'" -ForegroundColor Gray
 
 Write-Host "`n2. If managed identity is missing:" -ForegroundColor Blue

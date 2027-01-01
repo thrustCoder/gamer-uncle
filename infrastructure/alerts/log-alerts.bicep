@@ -37,6 +37,18 @@ var voiceFailureQuery = 'AppMetrics | where Name == "voice.audio_failures_total"
 // Note the agent stage is already covered independently by Alert #4.
 var voiceDurationQuery = 'AppMetrics | where Name == "voice.total_duration_ms" | where isempty(SyntheticSource) | summarize p95 = percentile(Sum, 95), datapoints = count() | where datapoints >= ${isProd ? '3' : '1'} and p95 > ${isProd ? '30000' : '25000'}'
 var funcDurationQuery = 'AppRequests | where AppRoleName has "function" or SDKVersion has "azurefunctions" | summarize p95 = percentile(DurationMs, 95), datapoints = count() | where datapoints > 0 and p95 > ${isProd ? '30000' : '60000'}'
+var flexFunctionFailureQuery = '''
+union
+(AppExceptions
+| where AppRoleName == "gamer-uncle-prod-function-flex"
+| project TimeGenerated),
+(AppTraces
+| where AppRoleName == "gamer-uncle-prod-function-flex"
+| where SeverityLevel >= 3
+| project TimeGenerated)
+| summarize failures = count()
+| where failures > 0
+'''
 
 // ============================================================================
 // Alert #2 — HTTP 5xx Spike (Sev2)
@@ -642,6 +654,40 @@ resource functionDurationAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-1
       allOf: [
         {
           query: funcDurationQuery
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 0
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+        }
+      ]
+    }
+    actions: {
+      actionGroups: [actionGroupId]
+    }
+  }
+}
+
+// ============================================================================
+// Alert #13 — Flex Function Execution Failures (Sev2)
+// Flex Consumption doesn't expose the legacy Http5xx platform metric.
+// ============================================================================
+resource flexFunctionFailureAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = if (environment == 'prod') {
+  name: 'gamer-uncle-${environment}-function-flex-failures'
+  location: resourceGroup().location
+  properties: {
+    description: 'Flex Function App exceptions or error-severity traces. BGG sync data freshness may degrade.'
+    severity: 2
+    enabled: true
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [logAnalyticsWorkspaceId]
+    criteria: {
+      allOf: [
+        {
+          query: flexFunctionFailureQuery
           timeAggregation: 'Count'
           operator: 'GreaterThan'
           threshold: 0
