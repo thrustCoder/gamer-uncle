@@ -94,6 +94,33 @@ Evidence recorded at `2026-11-18T07:35:02Z` by the azure-validate workflow.
 | Roles | Static review of all four assignments in the unchanged template | Existing dev UAMI; three data-plane roles on only new storage; Secrets User only on BGG secret; no user grants |
 | Runtime/build scope | Bicep compilation and actual `functionAppConfig.runtime` | .NET 10 isolated; no deployed Node.js app or function-code build in this empty bootstrap |
 
+**Production code-promotion validation proof (31 December 2026 UTC):**
+The later code-only phase passed the shared baseline helper (CLI/auth,
+compile, ARM validate and what-if), original build 854 timeline and exact
+ZIP checks, current-main server preview, static role review, effective
+subscription policy review and fresh target/source configuration checks.
+Build verification reuses the successful original build/publish/regression
+jobs and pinned ZIP; no replacement artifact was built. The existing
+production connection role is Contributor on only the production RG;
+its narrowly approved pipeline authorization now contains exactly 2 and 4.
+The live target at `09:16:04Z` still has zero functions, five disabled
+starters and a resolved Key Vault reference; the source baseline matches.
+No Node.js application or container build is in scope. Four inherited
+policy assignments were reviewed, including unchanged MFA protections,
+West Europe restriction and the security benchmark.
+
+The shared helper's text counts include property changes/legend entries,
+not resource counts. Structured baseline what-if contains no resource
+creates/deletes and seven apparent modifications involving unresolved
+identity/storage references and provider defaults. It is not approval to
+reapply infrastructure; this phase only queues the reviewed ZIP-promotion
+pipeline. At this preflight, both mandatory manual gates were unapproved;
+later operator decisions are recorded below. Detailed commands
+and timestamps are preserved in session `prod-functions-code-*`,
+`prod-functions-source-build-verification.json` and
+`prod-functions-connection-permissions-after.json`; see the final code-only
+preflight section for scope and execution status.
+
 The generic helper's text parser reported ten creates; the structured JSON what-if
 established the actual nine-resource allowlist. Do not rely on text-marker counts.
 Session-only `dev-flex-bootstrap-preflight.json` retains the sanitized checks and exact
@@ -1179,3 +1206,1061 @@ create a restore account, grant access, or change any app configuration.
    separate cleanup approval for only the new recovery resources. No
    deletion of source data, automatic repair, or production rollback is
    part of this proposal.
+
+### Production empty bootstrap apply preflight
+
+**Status:** Preflight passed; approved empty bootstrap deployed and verified
+below. The
+operator explicitly approved the exact nine creates, each of the four
+scoped grants to the production identity, and a $5/month incremental
+planning threshold (not an enforced spending cap). PR #174 merged as
+`2a3a115b92b68a8dee249fecf877846238d82d6d`. Local source matches the merge.
+The `2026-12-31T07:50:59Z` Provider-level Incremental preview again showed
+exactly nine creates, four approved role assignments, and no existing
+resource modification/deletion. The compiled input SHA-256 is
+`896566339a6db6e72e4d48a65e59c4752344ea2bdbcf2c17b58984b7dd9fa24d`.
+Immediately before apply, the three new top-level resource names were
+absent. Operator permissions covered deployment creation and the requested
+scoped grants.
+
+The refreshed West US Flex diagnostic still reports 250 cores / 512,000 MB
+and usage within limits, with displayed quota-row timestamp
+`12/31/2026 05:54:05`. This is sampled evidence, not reserved capacity.
+Retail rates are unchanged: on-demand compute $0.000037/GB-second and
+$0.000004/ten executions; Hot LRS blob data starts at $0.0208/GB-month.
+Storage/queue/table operations and telemetry are additional. The empty
+app has no always-ready instances and no approved workload. The approved
+incremental monthly planning threshold is $5; it is not an Azure-enforced
+spending cap and no budget resource is in this template.
+
+Apply scope is only the empty disabled app, FC1 plan, isolated storage,
+blob service/private deployment container, and the four named grants to
+the existing production identity. No code deployment, sync, source change,
+scheduling, backup/restore request, additional grant, or cleanup is included.
+The source remains Running/net8; its nonsecret configuration baseline is
+saved securely for comparison after provisioning. If the apply fails or
+is uncertain, inspect the specific deployment before considering any
+retry; do not delete resources or broaden access automatically.
+
+**Final apply validation proof:** After the explicit apply/grant/cost
+approval, the required validation helper again passed CLI/authentication,
+Bicep compilation, ARM provider validation and incremental what-if.
+Lint passed, and the newly compiled input still matches the reviewed
+SHA-256 above. Static role/principal/scope checks and current applicable
+policies passed; MFA protections remain in force. The target is .NET 10
+only, with no Node.js runtime. Resource names and nonsecret source baseline
+are recorded, and code, workload and cutover remain outside this approval.
+
+### Production empty bootstrap applied and verified
+
+**Status:** Deployed (empty infrastructure only). The one approved
+Incremental deployment `functions-flex-prod-bootstrap-20261231` succeeded
+on `2026-12-31T08:40:39Z` in subscription
+`e1a26719-3504-42e4-bc8c-05aa63259e4b`, existing
+`gamer-uncle-prod-rg`. The existing group's metadata location remains
+West US 2; the new app, plan and storage are in the approved West US.
+No retry, code upload, workload, source change or cutover was performed.
+
+The final Provider-level what-if at `2026-12-31T08:39:09Z` again contained
+exactly nine creates and no existing-resource modifications/deletions.
+The deployment used the exact session `prod-flex-prepared.json`, SHA-256
+`896566339a6db6e72e4d48a65e59c4752344ea2bdbcf2c17b58984b7dd9fa24d`,
+without rebuilding or changing the approved input. Deployment outputs and
+all nine successful Create operations match the preview resource IDs;
+other operations were only approved dependency reads and output evaluation.
+
+Live verification completed at `2026-12-31T08:50:07Z`:
+
+- `gamer-uncle-prod-function-flex` is Running, Linux FC1/.NET 10 isolated,
+  2048 MB, maximum one on-demand instance per scaling group, and zero
+  always-ready instances. HTTPS and web/SCM TLS 1.2 are configured.
+- The app uses only the existing production user-assigned identity.
+  Exactly the three approved storage data roles exist on
+  `gameruncleprodflexsa` for that identity, plus Key Vault Secrets User
+  on the existing `BggApiBearerToken` secret only. Actual principal,
+  role definitions, assignment IDs and scopes match the approved creates;
+  no Cosmos, telemetry or broader grants were added.
+- Storage is Hot Standard_LRS/StorageV2 with shared keys and anonymous
+  blobs disabled, HTTPS/TLS 1.2 enforced, and the private
+  `function-releases` container. Deployment and host/Durable storage use
+  the expected managed identity and this new account.
+- Both hub settings equal `GamerUncleProdNet10Flex`. All five starter
+  disable flags are `true`; Production, the existing production Cosmos
+  and telemetry targets, and defaults 500/70/1000 match the approved
+  configuration. The BGG setting remains a versionless Key Vault
+  reference; Azure reports `Resolved` using the user-assigned identity.
+  No secret value was read into the execution evidence.
+- The replacement has **zero deployed functions**. The unchanged legacy
+  app remains Running on .NET 8; its site, plan, identity, runtime,
+  selected nonsecret settings and starter/hub overrides match the saved
+  pre-apply baseline. This comparison does not certify a drained or idle
+  Durable workload.
+
+Azure-reported endpoint:
+https://gamer-uncle-prod-function-flex.azurewebsites.net .
+A single HTTPS `GET /` returned 200 at `2026-12-31T08:50:40Z`; this proves
+root reachability only, not a deployed Functions workload or its Cosmos
+and Durable data-plane behavior. No sync starter was invoked.
+
+Sanitized evidence is retained in session files
+`prod-flex-bootstrap-execution.json`,
+`prod-flex-bootstrap-verification.json`,
+`prod-flex-bootstrap-endpoint.json`,
+`prod-flex-preview-verified.json`, and
+`prod-flex-apply-validate-status.json`. The owned generated validation
+status and compiled JSON were removed from the checkout after archival;
+the reviewed Bicep is unchanged. This record remains local/uncommitted.
+
+The $5/month incremental planning threshold remains advisory, not an
+Azure spending cap. Production connection authorization, same-run manual
+evidence review, exact-artifact code promotion, workload/canary permission,
+legacy drain/rollback handoff, scheduling and cutover remain separate
+gates. The periodic-backup restore rehearsal is still proposal-only;
+four-hour RPO/24-hour RTO are not yet demonstrated. Retain the legacy app
+until its separately approved drain and seven-day post-cutover retention
+procedure; no cloud cleanup was authorized or performed.
+
+### Production disabled-code promotion preflight
+
+**Status:** Deployed (disabled code only); run 870 succeeded. Both manual
+gates were completed by the operator, not approved automatically.
+The operator requested the next
+steps after the successful empty bootstrap. Prepare a code-only promotion
+through existing pipeline 4, using retained build 854 and the pinned
+`894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4`
+ZIP; do not rebuild. Refresh provenance, pipeline expansion, scoped
+service-connection authorization and target safety before requesting any
+new permission or production deployment.
+
+All five replacement starters must remain disabled. No source setting,
+timer, production data, backup policy, recovery account or caller may be
+changed in this phase. Same-run evidence review and the production
+code-only approval must remain intact. Record outstanding restore,
+rollback and cutover decisions honestly; do not treat the infrastructure
+apply or run 866's skipped gates as production code approval.
+
+**Read-only findings (2026-12-31T09:08Z):** Current GitHub `main` remains
+`2a3a115b92b68a8dee249fecf877846238d82d6d`. Its promotion YAML, shared
+deployment template and target guard exactly match the reviewed local
+files. Registered pipeline 4 still uses that YAML and the correct GitHub
+repository. Build 854 remains successful and explicitly retained, from
+the pinned source commit. The republished ZIP independently matches the
+approved hash and original 22,223,701-byte length. A preview-only request
+returned run ID `-1`, with all three stages and both manual approval jobs
+intact, production opt-in true and no skipped stages; no run was queued.
+
+After operator-completed browser sign-in, read-only inspection identified
+production connection `d8914d42-2926-4d93-ab55-8c99ab10d21a`,
+`gamer-uncle-prod-sc`, using workload identity federation. Only existing
+pipeline 2 is authorized. The browser offers `Open access`, confirming
+unrestricted pipeline access is not enabled; do not enable it. The PAT
+cannot enumerate endpoints (HTTP 401), but the narrower pipeline-permission
+GET succeeded. No permission was changed.
+
+The connection's existing principal `8f4181aa-3638-4026-be0e-6e2b77a0008f`
+(client `18362cd0-56ad-421c-beae-9559ecf599c8`) already has Contributor
+only on the production RG in the assessed subscription. This was verified
+using a subscription-selected token and ARM role inventory, without
+changing global CLI context or adding Azure RBAC. Direct Graph CLI
+lookups initially selected the unrelated default account; no sign-out,
+policy change or access workaround was performed.
+
+**Proposed next execution, subject to explicit approval:** Add only
+pipeline 4 to this existing production connection, preserving pipeline 2
+and restricted access. Queue one pipeline 4 run pinned to the current
+`main` commit, with the original build/hash, production opt-in true and
+no skipped stages. It runs the required unchanged dev API profile once,
+then pauses for same-run dev-evidence review and the separate production
+code-only approval. Do not treat either approval as permission for
+workloads or cutover.
+
+After those decisions, deploy only the retained ZIP to
+`gamer-uncle-prod-function-flex`, West US, existing Visual Studio Enterprise
+subscription `e1a26719-3504-42e4-bc8c-05aa63259e4b`. Verify the runtime,
+13 functions, five disabled starters, isolated hub/storage and unchanged
+legacy configuration. No new infrastructure or Azure grant is proposed.
+On failed or uncertain deployment, inspect the exact attempt and keep
+starters disabled; do not blindly retry, enable a schedule, or change the
+legacy app.
+
+Propose retaining the $5/month incremental planning threshold for this
+code-only phase, including host readiness and associated validation.
+It is not an enforced cap or approval for later workloads. Source drain,
+external caller/legacy artifact inventory, actual rollback handoff,
+backup-restore rehearsal and demonstrated RPO/RTO remain incomplete and
+must block production writes and cutover, not be marked passed by this run.
+This explicit disposition must accompany the named evidence review.
+
+The operator explicitly approved adding only pipeline 4 to the existing
+production service connection, queueing one gated promotion run, and
+extending the advisory $5/month incremental planning threshold to this
+code-only phase. The run must pause at both existing manual approval
+gates; this approval does not authorize automatically approving either
+gate. Preserve existing pipeline 2 access and keep unrestricted access
+off. No new Azure RBAC, workload, source change or cutover is approved.
+For this phase the execution recipe is the existing Azure DevOps
+Functions-only pipeline using the retained ZIP (AZCLI/API queueing), not
+another Bicep infrastructure apply.
+
+**Validation checklist for this code-only phase:**
+- [x] All validation checks pass for queueing the gated run only.
+  - [x] Core validation: CLI/authentication and the shared read-only
+    compile/ARM-validate/what-if helper against the existing prod template.
+    This is baseline validation only; do not apply the template again.
+  - [x] Docker build: not applicable; this is a retained .NET Functions ZIP.
+  - [x] Applicable Azure Policy review.
+  - [x] Static identity/data-role review and resolved .NET 10 runtime;
+    no Node.js application runtime is deployed.
+  - [x] Exact retained ZIP/provenance, current-main server preview, scoped
+    connection authorization and fresh disabled-target/source checks.
+
+**Scoped authorization result:** The one approved browser selection
+persisted. A subsequent API read at `2026-12-31T09:13:28Z` confirms exactly
+pipelines 2 and 4 authorized for the existing production connection.
+Unrestricted access remains off; no user/project permissions or Azure
+roles were changed.
+
+**Approved run queued:** Pipeline 4 created
+[run 870](https://dev.azure.com/rpsingh129/Gamer%20Uncle/_build/results?buildId=870)
+at `2026-12-31T09:26:05Z`, pinned to the approved `main` commit with
+production opt-in true and no skipped stages. It was submitted once.
+The actual server response confirms the revision and parameters.
+
+At `2026-12-31T09:30:09Z`, `VerifyDev` had succeeded,
+`ReviewFunctionsEvidence` was in progress at its `ManualValidation`
+task, and `DeployDisabledProductionFunctions` had not started. The
+same-run logs independently confirm the exact pinned ZIP hash and active
+dev deployment `55d78e0e-fd95-45e3-a4e2-4e24e91ba0a0` before and after
+the unchanged API profile. All **45 tests passed**, with zero failures
+or skips; the publishing task persisted 45 results as test run **1256**.
+The verified ZIP and sidecar were republished successfully in this run.
+
+The browser also displays one manual validation requiring review and
+production deployment `Not started`. No manual gate was approved or
+rejected by the agent. The next action is the named operator's explicit
+same-run `ReviewFunctionsEvidence` decision; the separate
+`ApproveProductionCode` gate must still be decided afterward. The pending
+recovery/source-handoff limitations remain visible in the evidence
+reference and must not be marked passed.
+
+Production remains at the empty bootstrap state; no code upload, starter
+enablement, sync, source change or cutover was performed. No further run
+or retry is approved by this result. Session evidence:
+`prod-functions-code-promotion-submission.json`,
+`prod-functions-code-promotion-run870-status.json`,
+`prod-functions-code-promotion-run870-timeline.json`,
+`prod-functions-code-promotion-run870-dev-evidence.json`, and
+`prod-functions-code-validate-status.json`. Generated validation status
+and compiled JSON were archived/removed; only this existing execution
+record is modified in the checkout, uncommitted.
+
+**Evidence approval confirmed:** After the operator reported completion,
+the `2026-12-31T09:34:22Z` read confirmed `ReviewFunctionsEvidence`
+succeeded; its manual task completed at `09:33:46Z`. The separate
+`ApproveProductionCode` manual task has been waiting since `09:33:50Z`.
+The code-deployment job has not started. No agent gate approval, retry,
+code upload, workload or source change was performed. The next action is
+the named operator's explicit code-only decision in the same run.
+
+### Production disabled-code promotion completed
+
+**Status:** Passed for code deployment and host readiness only. After the
+operator reported approval, Azure DevOps confirmed the separate
+`ApproveProductionCode` manual task succeeded at
+`2026-12-31T16:26:29Z`. Existing run 870 continued without another run,
+retry, agent approval or gate bypass. All three stages succeeded; the
+run completed at `2026-12-31T16:28:02Z` from the approved
+`main` commit `2a3a115b92b68a8dee249fecf877846238d82d6d`.
+
+The production job verified SHA-256
+`894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4`
+at `16:27:01Z`, validated the disabled isolated target, and deployed the
+same retained ZIP between `16:27:23Z` and `16:27:39Z`. It performed no
+rebuild or unrelated API/mobile/alert deployment. At `16:27:57Z` the
+post-deployment guard confirmed host `Running` and all 13 artifact
+functions discovered. This evidence establishes the pipeline's verified
+artifact-to-upload chain; it does not claim an independent download/hash
+of bytes from the running host.
+
+Independent live readback at `2026-12-31T16:32:57Z` confirmed:
+
+- The [production replacement](https://gamer-uncle-prod-function-flex.azurewebsites.net)
+  remains Linux FC1/.NET 10 isolated, 2048 MB, maximum one on-demand
+  instance per scaling group, and zero always-ready instances.
+- All 13 function names exactly match the verified artifact manifest.
+  All five HTTP/timer starters remain disabled. Both hub settings still
+  name `GamerUncleProdNet10Flex`; managed-identity deployment and
+  host/Durable storage still use the isolated new storage account.
+- The identity, four narrowly scoped data roles, private deployment
+  container, TLS/HTTPS controls, production defaults, Cosmos target and
+  existing telemetry target are unchanged. The versionless BGG Key Vault
+  reference still reports `Resolved`.
+- The legacy production app remains Running on .NET 8. Its site, plan,
+  identity, runtime, selected nonsecret settings and starter/hub overrides
+  match the pre-bootstrap baseline. No source change or drain was
+  performed; this is not a source-idleness certificate.
+
+No sync starter was invoked, no production data test was performed, and
+no schedule, caller, alert, backup policy, recovery account or resource
+cleanup was changed. Normal workload behavior and Cosmos/Durable
+execution on production remain unproven by host discovery. The selected
+four-hour RPO/24-hour RTO are still targets, not demonstrated recovery
+capabilities; the actual backup restore and legacy rollback handoff
+remain incomplete.
+
+Before any production write, complete the recovery/source-handoff
+decisions and separately approve source starter blocking and drain,
+the exact bounded canary inputs, deadlines, observation and numeric
+abort limits. Do not enable the replacement schedule or retire the legacy
+app under this code-only approval. The seven-day legacy retention clock
+starts after the separately approved cutover, not this deployment.
+
+Evidence: session `prod-functions-code-promotion-run870-completion.json`,
+`prod-functions-code-promotion-run870-timeline.json`,
+`prod-functions-code-promotion-run870-production-evidence.json`, and
+`prod-functions-post-code-verification.json`. The execution record is
+local/uncommitted; no git publication is implied.
+
+### Recovery rehearsal and legacy rollback preflight
+
+**Status:** Planning and read-only inventory. The operator requested the
+next steps after the disabled production deployment. Prepare the isolated
+dev periodic-backup restore rehearsal and complete the legacy rollback
+inventory before proposing production writes or cutover.
+
+Use the existing Visual Studio Enterprise subscription
+`e1a26719-3504-42e4-bc8c-05aa63259e4b`. Assess dev Cosmos in its actual
+write region, West US 3, separately from the Functions hosting region.
+Refresh backup/throughput/storage metadata, supported restore procedure,
+target naming/isolation and cost. Inventory the legacy production
+artifact, starters, timer, known callers and rollback dependencies without
+changing them. Do not equate missing ARM deployment history or quiet
+telemetry with absence of an artifact, callers or active work.
+
+No Support request, backup-policy change, restored account, access grant,
+document snapshot, source starter change, sync or cleanup is authorized
+by this preflight. Present the concrete scope and required decisions
+before any such action. The four-hour RPO/24-hour RTO remain targets,
+and production replacement starters must remain disabled.
+
+**Read-only findings (31 December 2026 UTC):**
+
+- At `16:49Z`, dev Cosmos still uses periodic Geo backups every 240
+  minutes, retained for eight hours. Its one database,
+  `gamer-uncle-dev-cosmos-container`, has shared autoscale capped at
+  1,000 RU/s and contains `Games` and the TTL recovery container.
+  The source write region is West US 3. The restore must include the
+  whole shared-throughput database; expired TTL documents are not a
+  suitable comparison fixture.
+- Latest hourly storage samples (`15:52Z`) report 15,564,800 data bytes
+  and 5,787,648 index bytes in `Games`, with zero reported for the TTL
+  container. These are averages, not an exact backup size. Source free
+  tier does not establish a free restored account.
+- West US 3 autoscale retail pricing is $0.012 per 100 RU/s-hour.
+  At the full 1,000 RU/s ceiling, 48 hours is $5.76 for throughput alone;
+  storage, additional backups, networking and any applicable Support
+  charges are additional. The periodic Snapshot backup meter is
+  $0.12/GB-month; do not substitute the unrelated DocumentDB GRS or
+  continuous/PITR meters. Propose a separate $10 incremental rehearsal
+  planning threshold, not an Azure spending cap. Stop for another
+  decision if Support proposes greater throughput, additional regions,
+  a paid support-plan purchase, or longer target retention.
+- The proposed account `gamer-uncle-dev-restore-20261231` is available
+  and `gamer-uncle-dev-recovery-rg` does not exist. This does not reserve
+  either name. Ask Support to confirm the new RG/account scope before
+  creation; do not precreate a Cosmos account.
+
+**Legacy rollback artifact recovered:** Although both ARM and direct
+Entra-authenticated SCM deployment history returned no entries, the
+source's existing package pointer identified an actual deployment ZIP.
+The original blob was downloaded read-only, not rebuilt or repacked:
+35,897,915 bytes, SHA-256
+`e63fa64e4077e8127d0c2964d31846be799fc14a11d33e0b33b0eeb9e14b8c3a`.
+Its runtime configuration says `net8.0`, its metadata matches all 13
+source function names, and its host configuration names
+`DurableFunctionsHub`. The archive is retained only in the session as
+`legacy-prod-net8-function.zip`; no code was executed. SAS credentials,
+tokens and full signed URLs were not persisted in the evidence.
+
+Legacy production metadata at `16:49Z` confirms three Function-authenticated
+POST starters and both timer bindings enabled, with Production environment
+and no timezone/hub/disable override. The production cron remains
+`0 0 0 1 */6 *`, nominally `2027-01-01T00:00:00Z` (4 p.m. Pacific today);
+the dev-named timer's environment guard must also be preserved.
+
+Known manual starter scripts are `trigger-prod-durable-function.ps1`,
+`test-prod-function.ps1`, and `Monitor-DurableFunction.ps1 -TriggerSync`.
+They can change `SyncGameCount` and invoke the legacy app, with master-key
+fallback; they must not be used during a source-start freeze.
+`quick-function-fix.ps1` can change identities/settings/roles and restart
+the app, so it is not a read-only monitoring tool. The pipeline's alert
+resource lookup still names the legacy app; `sourceAppName` references
+in the Flex templates are isolation checks, not sync callers.
+No script was run or changed. A sanitized 30-day source-role request
+query returned no matching rows; that does not prove there are no external
+callers. Operator confirmation of other schedulers, runbooks, users and
+key holders remains required.
+
+**Proposed next approved scope:**
+
+1. Change only dev Cosmos periodic retention from 8 to 168 hours, preserving
+   the 240-minute interval, Geo redundancy, and all other source settings.
+   Microsoft's guidance recommends at least seven days before requesting
+   periodic restoration. Reducing retention afterward requires its own
+   approval; do not do that automatically.
+2. Read only dev `Games` documents `bgg-420033` and `bgg-421006`, with their
+   existing `/id` partition keys, before and after the agreed backup
+   window and for comparison with the restored copies. Store bodies and
+   ETags privately outside the repository/logs. Existing operator data
+   access is already present; no source role or key is needed. Stop on
+   missing/changed samples rather than modifying or silently replacing
+   them. Choose the exact clean UTC backup point with Support only after
+   the evidence window is established.
+3. Prepare the Support request below for operator contact review and
+   submission. Request a new, network-disabled, single-region West US 3
+   account using the same shared autoscale ceiling, not an in-place
+   restore or a precreated target. Confirm the exact snapshot and target
+   properties before Support begins restoration. Do not point any app
+   at the restored account. Target data roles and temporary read networking
+   require separate approval after its actual state is known.
+4. Propose observing a $10 incremental rehearsal threshold and reviewing
+   target retention no later than 48 hours after it becomes available.
+   No automatic deletion, source repair, policy rollback, production
+   starter change or cutover is included. Measure complete wall-clock
+   recovery, including Support and access setup; report unmet RPO/RTO
+   targets rather than assuming success.
+
+**Support request draft (not sent):** Planned periodic-backup restore
+rehearsal; no outage, deletion or corruption is being reported. Service
+`Cosmos DB`, category `Backup and Restore / Restore data for my account`
+(`d9516a10-74b5-45f4-943d-a5281d7cf1bb` /
+`5d796926-9097-ca55-3e36-5389266c8a14`). Source is
+`gamer-uncle-dev-cosmos` in `gamer-uncle-dev-rg`, subscription
+`e1a26719-3504-42e4-bc8c-05aa63259e4b`. Restore the complete
+`gamer-uncle-dev-cosmos-container` database to proposed new account
+`gamer-uncle-dev-restore-20261231`, proposed new RG
+`gamer-uncle-dev-recovery-rg`, West US 3, without network access.
+Retain the 1,000 RU/s shared autoscale ceiling and single region;
+do not assume free tier. Agree an exact clean UTC backup point before
+restoring. No source modification, application repointing or data copy-back
+is requested. Four-hour RPO/24-hour RTO are rehearsal targets to measure,
+not promised service levels. Do not attach document bodies or credentials.
+
+Evidence: session `recovery-preflight-cosmos-20261231.json`,
+`recovery-preflight-legacy-20261231.json`,
+`recovery-preflight-legacy-artifact-20261231.json`,
+`recovery-preflight-legacy-package-proof.json`,
+`recovery-preflight-storage-metrics.json`,
+`recovery-preflight-retail-prices.json`,
+`recovery-preflight-snapshot-read-access.json` and
+`recovery-preflight-legacy-caller-telemetry.json`.
+
+### Approved dev recovery preparation
+
+**Status:** Retention and initial private snapshots complete; Support request
+prepared for operator submission. On 31 December 2026 Pacific time, the operator explicitly
+approved extending dev Cosmos retention from 8 to 168 hours, reading the
+two named dev game documents, preparing the Support request for their
+final portal submission, and a $10 additional rehearsal planning
+threshold. Other legacy callers/key holders are unknown; production
+cutover must remain blocked.
+
+Fresh preflight on 1 January 2027 UTC still reports Periodic/240-minute/Geo
+backups with eight-hour retention on `gamer-uncle-dev-cosmos`, West US 3.
+The approved target name remains available. Change retention only,
+preserve the other settings, and do not reduce it automatically.
+Capture initial private document snapshots now and re-read them across
+the eventual Support-confirmed backup window before comparing restored
+copies. Do not invent a backup timestamp from the four-hour cadence.
+No Support submission, restore, target access, cleanup, production
+starter change or cutover is authorized.
+
+**Executed on 1 January 2027 UTC:** The single approved
+`az cosmosdb update --backup-retention 168` completed on the dev account
+and an independent readback reported provisioning `Succeeded`. At
+`03:15:33Z`, retention was 168 hours, with Periodic mode, the 240-minute
+interval, Geo redundancy and selected consistency/region/network/free-tier/
+identity settings unchanged. No production resource was changed.
+The approved $10 threshold remains advisory; retention was not reduced
+automatically.
+
+Both approved dev `Games` documents, `bgg-420033` and `bgg-421006`, were
+read once with existing Entra data access at `03:16:38Z`. HTTP 200, exact
+IDs and present ETags were verified. Bodies and ETags were persisted in
+the session's restricted `private-dev-recovery-samples` directory, with
+access limited to the current Windows principal and SYSTEM; they were
+not printed, added to source control or attached to the Support draft.
+No documents, permissions or keys were changed.
+
+Initial samples alone do not establish a clean completed backup or an
+unchanged backup window. The operator must submit the prepared request
+and agree a retained completed periodic backup after the initial capture.
+Re-read these same two samples after that Support-confirmed backup point,
+confirm they are unchanged across the window, and stop on changes rather
+than substituting or modifying them. Do not invent the point from backup
+cadence or claim the four-hour RPO/24-hour RTO achieved.
+
+The request is ready in session
+`dev-periodic-restore-support-request.txt`, marked as a planned drill with
+no outage/corruption. It preserves the approved proposed account
+`gamer-uncle-dev-restore-20261231` and RG `gamer-uncle-dev-recovery-rg`,
+single-region West US 3, whole shared-throughput database, network-disabled
+target, and shared autoscale maximum 1,000 RU/s. Neither name existed
+when rechecked. The operator will provide contact details and perform
+final portal submission. **No ticket was submitted and no restored
+account was created.** Support must confirm feasibility, cost, exact
+backup point and target controls before restoration proceeds. Target
+access/network changes and cleanup remain separately gated.
+
+Other legacy production callers/key holders remain **unknown**, as
+explicitly confirmed by the operator. Production cutover remains blocked;
+the previously recorded nominal legacy timer time is now in the past,
+not evidence that it ran, completed or drained. No production starter,
+schedule, data or caller was changed by this recovery preparation.
+
+Sanitized evidence: session `recovery-dev-retention-update.json` and
+`dev-recovery-samples-initial-summary.json`. The existing execution record
+remains local/uncommitted. The next action is the operator's Support
+submission, not another deployment or live production sync.
+
+### Operator-controlled recovery path approved
+
+The operator requested continued progress without a dependency on external
+Support. No Support ticket has been submitted; pause that proposal.
+Support is required to restore the existing Cosmos periodic backups, not
+for the .NET upgrade or document-scoped snapshot/ETag repair.
+
+The operator explicitly approved deferring the whole-database backup-restore rehearsal and using
+the already-passed isolated dev selective-repair evidence plus private
+per-ID pre-write snapshots for a separately approved bounded production
+canary. This narrower coverage does not establish whole-account recovery
+or achieved four-hour RPO/24-hour RTO. The operator explicitly accepted that limitation as the narrower recovery
+gate for preparing a separately approved bounded canary.
+
+This amendment approves planning only; all production write/cutover gates remain intact.
+Unknown legacy callers/key holders, source starter isolation/drain, canary
+inputs and observation/abort limits remain unresolved. No backup-mode
+conversion, Support submission, retention reduction, new resource, key
+rotation, starter change or production write is authorized by this proposal.
+The seven-day dev retention remains in effect pending a separate reduction
+decision. Continue with operator-controlled source/cutover preparation,
+not another dev fault test or full-account restore.
+
+The primary migration specification now records the approved recovery-scope
+amendment. No Support submission or whole-database restore rehearsal is
+required to continue this preparation. Keep private snapshots for every
+approved production canary ID and use ETag-guarded, separately approved
+repairs if needed. Full-database recovery and RPO/RTO remain unverified.
+No cloud configuration or production data was changed by the amendment.
+
+### Source isolation and drain preparation
+
+**Status:** Read-only preparation. The operator requested the next steps
+under the approved Support-independent recovery plan. Refresh actual
+legacy Durable state and starter/ingress configuration, and determine how
+to prevent both ordinary and master-key HTTP starts while retaining
+orchestration/activity processing. Unknown callers must not be silently
+assumed absent or harmless.
+
+Prepare the exact source-only changes, status-read mechanism, drain
+deadline, and stop/recovery conditions before seeking execution approval.
+No source starter, ingress, key, worker, schedule, production document or
+replacement setting is changed by this preparation. Keep replacement
+starters disabled. No canary or cutover is authorized yet.
+
+**Live source findings (1 January 2027 UTC):** Fully paginated filtered
+Durable GETs found one Running legacy instance at `03:29:35Z`:
+`d5a11d20dc7848d6acc11d5ba7d22fbe`, `DurableRankedSyncOrchestrator`,
+created at `00:00:00Z`. The Flex hub had zero nonterminal instances at
+`03:29:43Z`. Source timer telemetry confirms activity at the scheduled
+time; source-role page-fetch telemetry reached page 22 at `03:28:29Z`
+within the configured 70-page run. This is not a durable checkpoint or
+completion forecast. The instance has no custom-status checkpoint.
+Do not change the source settings or terminate/restart it while this
+work remains active.
+
+The legacy main and SCM sites currently allow all inbound traffic; there
+are no private endpoints. All five source starter flags are absent, while
+the five replacement flags remain true. Function disable flags do not
+block master-key starts, and Durable system-key holders can use direct
+orchestration-start webhooks independently of the three custom starters.
+Unknown holders therefore require a technical ingress quarantine, not
+an assumption that disabled flags alone establish isolation.
+
+Changing source app settings restarts the app. Changing Linux
+`publicNetworkAccess` also triggers a restart, so do not use that property
+as a shortcut. Propose waiting for the current run and any other source
+work to become terminal, then adding priority-100 IPv4/IPv6 deny-all rules
+to **both** legacy main and SCM ingress, preserving existing rules, and
+setting only the five source disable flags to true. Keep the source app
+Running with its original code, storage, hub, identities and
+orchestration/activity functions. Setting the flags may recycle the host
+after the verified terminal boundary; no explicit app stop is proposed.
+
+**Post-quarantine status access:** The ARM hostruntime status proxy returned
+a Forbidden extensions response and is not a viable monitor. The signed-in
+operator's existing subscription Owner role does not provide Entra table
+data reads. Source storage binding and ARM metadata independently confirm
+the actual `gameruncleprofuncstorage` /
+`DurableFunctionsHubInstances` table.
+
+Propose one `Storage Table Data Reader` grant
+(`76199698-9eea-4c19-bc75-cec21354c6b6`) to the already-verified operator
+principal `a6e945ef-c160-4f19-9282-c6c8f933cbd7`, scoped only to
+`/subscriptions/e1a26719-3504-42e4-bc8c-05aa63259e4b/resourceGroups/gamer-uncle-prod-rg/providers/Microsoft.Storage/storageAccounts/gameruncleprofuncstorage/tableServices/default/tables/DurableFunctionsHubInstances`.
+This allows status inspection without opening source HTTP ingress,
+using account keys, or granting account-wide data access. Verify a read
+of the known active instance against the HTTP inventory before trusting
+the table as the drain monitor. Do not grant History, Queue, Blob or
+Cosmos access. Removal of this reader grant requires separate approval.
+
+After verified ingress denial and disabled flags, exhaust the Instances
+table's status pagination and confirm no nonterminal instances. Probe
+main/SCM with non-starting GETs for expected access denial and verify no
+private bypass, unchanged worker/hub configuration and disabled Flex
+starters. Unknown caller identities remain an operational handoff
+limitation; verified technical quarantine is proposed as the source-start
+block for a separately approved bounded canary, not automatic full cutover.
+Stop on unexpected configuration, denied status access, active work,
+incomplete inventory or failed isolation checks. Do not auto-enable
+anything, terminate/purge instances, delete resources, or perform a sync.
+
+Approval can cover the one reader grant now and conditional source
+quarantine only after an immediately verified terminal boundary. A
+bounded wait of 30 minutes is proposed; if work remains active, report
+the state and make no source changes. Do not leave an automation to apply
+the freeze later without a fresh live check. Canary inputs and writes
+remain separately gated.
+
+Evidence: session `prod-source-isolation-active-inventory.json`,
+`prod-source-isolation-running-checkpoint.json`,
+`prod-source-isolation-page-progress.json`,
+`prod-source-isolation-timer-traces.json`,
+`prod-source-isolation-table-metadata.json`, and
+`prod-source-isolation-storage-binding.json`. No source change or grant
+has been applied by this preparation.
+
+**Operator approval:** The operator explicitly approved the one
+table-scoped reader grant and conditional source quarantine, with a
+maximum 30-minute read-only wait in this turn. Apply no source freeze
+while any work is nonterminal. The grant must be verified first, and
+every freeze action requires an immediate complete source-state check.
+No canary, write, schedule switch, instance termination or cleanup is
+included.
+
+**Reader access verified:** The one approved grant was created at
+`2027-01-01T03:43:19Z`, assignment
+`81629475-6341-437e-9760-49a638b3604c`. Live ARM readback confirmed
+the exact operator, Table Data Reader role, and single Instances-table
+scope. Entra table GET returned the known source instance with status
+Running at `03:43:55Z`, matching the HTTP inventory. No account keys,
+write permissions or other data-role grants were used.
+
+The bounded read-only monitor is running with a fixed
+`2027-01-01T04:13:13Z` deadline. It queries only nonterminal instance IDs,
+statuses and timestamps, exhausts pagination, and performs no source
+mutations. Source configuration and ingress rules were saved before any
+freeze; they remain unchanged while the scheduled run is active.
+Conditional freeze is still pending, not executed. A terminal or timed-out
+result must be inspected before proceeding; no automatic later
+automation or blind retry is authorized.
+
+### Streamlined finish strategy for operator decision
+
+The operator requested a level-set and a less conservative path to the
+migration outcome. The engineering/build, representative dev workload
+validation, exact-artifact promotion, and disabled production code release
+are complete. Do not repeat them or introduce another Support-dependent
+recovery gate. The remaining work is the operational switch, not further
+runtime implementation.
+
+Propose one consolidated change window: verified legacy-start quarantine
+and accounted-for source work; one bounded production ranked canary that
+also proves the expected document write and unchanged API readback;
+a proposed 15-minute post-completion observation with zero unexpected
+changes/failures/duplicate starts; then the necessary operational
+caller/monitoring/scheduling switch. A quiet observation period alone does
+not prove the workload. Exact canary inputs and the write/switch scope
+still need the consolidated execution approval.
+
+Verified technical ingress quarantine can block unknown key holders;
+an exhaustive caller identity investigation is not proposed as another
+prerequisite. Unknown identities remain documented for the handoff.
+Full-database recovery and four-hour RPO/24-hour RTO remain unverified,
+as already accepted for the narrower recovery path. Preserve document
+snapshots/ETag safeguards and seven-day disabled legacy retention.
+
+At `2027-01-01T04:02:10Z`, the existing read-only monitor still reports
+one Running source instance, `d5a11d20dc7848d6acc11d5ba7d22fbe`, created
+at `00:00:00Z`. The operator must choose between natural completion and
+an expedited, explicitly approved termination of this seasonal run after
+blocking new starts. Termination leaves previous writes intact and does
+not cancel already-running activities; verify those have quiesced before
+any replacement write. Do not assume termination is a synchronous drain.
+
+The existing bounded monitor remains read-only through its previously
+approved deadline. Hold source mutations while this strategy is being
+reconsidered. No termination, canary or operational switch is authorized
+by this proposal.
+
+**Selected strategy:** The operator chose to preserve the current seasonal
+source run and let it finish naturally. Do not terminate, suspend or
+deliberately recycle it. Do not extend polling or reopen recovery drills
+to compensate for this legitimate workload wait.
+
+Prepare one consolidated operational finish plan, including both dev and
+production source/replacement references so the migration is not declared
+complete while a source app still owns scheduling. Reuse completed
+validation and the retained rollback ZIP. Propose one bounded ranked
+production canary plus its API/document readback and short observation,
+then the required caller/monitoring/scheduling handoff. Collect one
+consolidated approval for the exact remaining production-write and
+operational-change scope, rather than asking to advance each routine step.
+The canary inputs and shorter observation are not approved by the
+strategy selection alone.
+
+**Monitor completion/follow-up:** The bounded source monitor ended with
+HTTP 401 from its cached storage credential and performed no source
+freeze. A single fresh-credential read at `2027-01-01T04:48:25Z` succeeded
+with HTTP 200 and exhausted pagination: the same seasonal instance
+`d5a11d20dc7848d6acc11d5ba7d22fbe` was still Running and updating its
+status. This is a monitoring-authentication failure, not evidence of a
+failed source orchestration or lost table grant.
+
+The read-only helper now checks credential lifetime and refreshes it
+before expiry; it has not been restarted, and its original deadline
+remains expired. No new wait loop, access change, source restart,
+termination, freeze or canary was performed. Preserve the operator's
+selected natural-completion strategy and consolidated finish plan.
+Evidence: session `prod-source-monitor-auth-followup.json` and the
+existing read-only monitor journal.
+
+### Legacy source quarantine completed
+
+**Status:** Verified. The seasonal source instance completed naturally.
+Two fresh fully paginated checks at `2027-01-01T08:36:12Z` and
+`08:36:17Z` found zero nonterminal instances. No instance was terminated,
+suspended, purged or deliberately recycled.
+
+The first quarantine submission at `08:37Z` failed before changing Azure
+because a PowerShell argument wrapper malformed the CLI call. A live
+inspection at `08:38:02Z` confirmed no partial effect: both sites still
+allowed traffic and no starter flags existed. After two new empty checks
+at `08:38:21Z` and `08:38:26Z`, the corrected approved submission ran
+once. No uncertain mutation was replayed without reconciliation.
+
+Verification completed at `08:41:46Z`:
+
+- The legacy main and SCM sites each have priority-100 IPv4
+  (`0.0.0.0/0`) and IPv6 (`::/0`) Deny rules. Azure normalized the
+  terminal unmatched rule from `Allow all` to `Deny all` when explicit
+  rules were added. Public GET probes to both sites return HTTP 403.
+- Exactly the five legacy HTTP/timer starter flags are `true`. The five
+  replacement starter flags also remain `true`.
+- A fresh Entra table query exhausted pagination and found zero
+  nonterminal source instances after the settings update.
+- The legacy app remains Running on `DOTNET-ISOLATED|8.0`; its plan,
+  identity, nonstarter settings, storage/hub configuration and retained
+  rollback ZIP remain unchanged. The retained ZIP SHA-256 is
+  `e63fa64e4077e8127d0c2964d31846be799fc14a11d33e0b33b0eeb9e14b8c3a`.
+- No canary, schedule switch, replacement change, key rotation, resource
+  cleanup or production data operation occurred.
+
+The 30-minute session automation was cleared after successful
+quarantine. Unknown caller identities remain documented, but technical
+public ingress quarantine now blocks their starts. The next action is
+one consolidated approval for the bounded production canary, 15-minute
+observation, and the explicitly enumerated operational caller,
+monitoring and scheduling switch. Do not execute those actions from this
+quarantine approval.
+
+Evidence: session `prod-source-terminal-double-check.json`,
+`prod-source-terminal-double-check-retry1.json`,
+`prod-source-quarantine-failure-inspection.json`,
+`prod-source-quarantine-normalization-inspection.json`,
+`prod-source-quarantine-execution-retry1.json`, and
+`prod-source-quarantine-verification.json`.
+
+### Consolidated production canary and operational switch proposal
+
+**Status:** Prepared for one explicit execution decision. Source quarantine
+is complete; both source and replacement hubs have no nonterminal work,
+and both apps' five starters are disabled. No canary or scheduling switch
+has occurred.
+
+**Selected canary:** A bounded read-only BGG/API search of IDs
+421007–421106 using the production code's exact filters found one
+qualifying game missing from the unchanged production API:
+`bgg-421041`, **Evil Dead 2: 1% – A Groovy Game of Strategic Chance**,
+77 votes and average 6.91169. API preflight returned 404. With temporary
+replacement `IdsPerPage=1`, ranked page 421041 scans exactly this one BGG
+ID. No other candidate or production write was performed.
+
+The operator currently has no production Cosmos data-plane assignment.
+For private body/ETag evidence, propose temporary Cosmos DB Built-in Data
+Reader (`00000000-0000-0000-0000-000000000001`) for the existing operator
+principal `a6e945ef-c160-4f19-9282-c6c8f933cbd7`, scoped only to
+`/dbs/gamer-uncle-prod-cosmos-container/colls/Games`. No contributor,
+account key or broader scope is needed. Remove this temporary assignment
+after final canary/observation evidence in the same approved window; the
+existing source Instances-table reader remains through the seven-day
+rollback-retention period and cleanup decision.
+
+**Canary execution:**
+
+1. Reconfirm source quarantine/empty hub, replacement readiness/empty hub,
+   candidate API 404, private point-read 404, all five replacement flags,
+   and original `IdsPerPage=1000`. Save absence evidence privately.
+2. Set only replacement `IdsPerPage=1`. Invoke the disabled
+   `GameSyncRankedStart` with the app master key and body
+   `{ "StartPage": 421041, "EndPage": 421041 }`. This is one explicit
+   production write authorization, not permission for other starters or
+   direct Durable starts.
+3. Require terminal completion within ten minutes, exactly ID 421041
+   scanned, at most one fetch/upsert, zero failed/terminated/unaccounted
+   work, zero unexpected document IDs, no Cosmos 429/unhandled error and
+   no source activity. Restore `IdsPerPage=1000` only after terminal state
+   is reconciled; keep all starters disabled.
+4. Privately point-read `bgg-421041`, record its body/ETag and verify the
+   unchanged API returns ID/name with HTTP 200. Stop for separately
+   approved ETag-guarded correction on any mismatch; do not delete,
+   overwrite or start another instance automatically.
+5. Observe for 15 minutes after successful completion. Require no new
+   source or replacement instance, unexpected write/error/duplicate,
+   API regression or trigger. This short observation was selected as the
+   streamlined migration gate; it is not long-term workload proof.
+
+**Conditional operational switch after the canary/observation passes:**
+
+- Set only replacement
+  `AzureWebJobs.GameSyncTimerTriggerProd.Disabled=false`. Keep its three
+  HTTP starters and dev timer disabled. Source ingress and all five source
+  flags remain quarantined. Verify no past-due execution starts during
+  the setting update; the next nominal six-month schedule is the intended
+  production workload.
+- Retarget the one live metric alert
+  `gamer-uncle-prod-function-failures` from the source Function App ID to
+  the Flex Function App ID, preserving its enabled state, criteria,
+  actions and name. Log-search alerts use the shared workspace and need
+  no Function resource-scope change.
+- Update repository operational references so future alert deployments
+  select `gamer-uncle-prod-function-flex`, and safe production
+  trigger/status/monitor defaults target Flex. Do not repoint
+  `quick-function-fix.ps1` without refactoring its system-identity/write
+  behavior. Validate the precise diff and related tests.
+- Start the seven-day legacy retention clock at successful operational
+  switch. Keep the source Running/quarantined with its rollback ZIP and
+  history. Cleanup, reader-grant removal for rollback monitoring, and
+  advisory closure remain separate decisions.
+
+**Abort:** On any uncertainty or failed check, keep both schedules
+disabled, source quarantined, restore the replacement cap where safely
+reconciled, retain evidence, and stop. Do not retry a start, enable a
+timer, retarget monitoring, repair/delete data or switch operational
+references automatically.
+
+This approval may also authorize a new `users/rajsin/v4.0.17` branch,
+validated commit/push, and GitHub pull request for the operational
+reference/spec changes after the cloud window succeeds. It does not
+authorize merging the PR or seven-day cleanup.
+
+Read-only evidence: session `prod-canary-final-candidate.json`,
+`prod-canary-api-candidate-preflight.json`,
+`prod-canary-reader-preflight.json`, and
+`prod-operational-alert-inventory.json`.
+
+**Operator approval:** The operator explicitly approved the complete
+consolidated window: temporary Games-scoped Cosmos Data Reader with
+same-window removal, the single-ID canary and 15-minute observation,
+the conditional Flex timer/metric-alert switch, and post-success
+repository publication on `users/rajsin/v4.0.17` without merge.
+
+**Status:** Validated. Validate the exact live state, role
+scope, canary input/hash/configuration, alert before/after contract,
+abort/restoration logic, and repository reference scope before any
+canary write. No additional dev test matrix, rebuild or recovery drill
+is required. The canary and switch must execute sequentially with
+fail-closed journals; an uncertain start or write must be reconciled
+before any retry.
+
+**Validation checklist for the consolidated window:**
+- [x] All validation checks pass.
+  - [x] Source quarantine and both hubs are empty; replacement runtime,
+    artifact functions, five flags and original cap are intact.
+  - [x] Candidate `bgg-421041` still qualifies and remains API 404.
+    The first deployment action must confirm private Cosmos 404 after the
+    approved reader propagates and before changing the cap or starting work.
+  - [x] Temporary role is the built-in Data Reader at Games scope only;
+    creation and same-window removal commands are exact.
+  - [x] Canary input maps to exactly ID 421041 with `IdsPerPage=1`;
+    completion/telemetry/API/ETag/restore-cap/observation checks fail closed.
+  - [x] Timer switch enables only replacement production timer and
+    verifies no past-due orchestration start; source remains quarantined.
+  - [x] Metric alert replacement changes only its scope and preserves
+    all other properties.
+  - [x] Repository edits are limited to durable operational references
+    and migration evidence; targeted tests and git publication follow
+    existing conventions.
+
+**Consolidated validation proof:** At `2027-01-01T09:00:53Z`, live
+read-only validation reconfirmed the source quarantined/empty, the Flex
+hub empty, .NET 10 runtime Running, 13 functions, five disabled starters,
+`IdsPerPage=1000`, and candidate API 404. The immutable release remains
+run 870 / commit
+`2a3a115b92b68a8dee249fecf877846238d82d6d`, ZIP SHA-256
+`894242ad6e467d7864e9026e276c585eb803da337c2dccae7ea5fc1b15b4aaa4`;
+no rebuild is appropriate for this cloud canary.
+
+Static role verification at `09:02:01Z` found no operator production
+Cosmos assignment and confirmed only Built-in Data Reader
+`00000000-0000-0000-0000-000000000001` at the Games container scope,
+with same-window removal and no other role change. The live metric alert
+is enabled and source-scoped. Session before/after payloads are identical
+except the one scope changing to Flex. Applicable subscription policies
+and .NET-only runtime are unchanged from the completed production
+deployment validation. The first mutation phase must verify private
+Cosmos 404 after reader propagation; no canary start is allowed before it.
+
+Evidence: session `prod-canary-switch-validation.json`,
+`prod-canary-build-verification.json`,
+`prod-canary-static-role-verification.json`,
+`prod-function-alert-before.json`, and
+`prod-function-alert-after.json`.
+
+### Canary passed; monitoring compatibility blocked the final switch
+
+**Canary result:** Passed. The temporary Games-scoped reader was created
+and reconciled to Azure's full-path scope representation. Private point
+read confirmed `bgg-421041` absent before the write. One ranked instance,
+`32d0eadcc9ab4736b3829d6c4fcdb1e4`, ran from `09:07:17Z` to terminal
+Completed at `09:07:34Z`. Telemetry proved exactly one page/ID scan, one
+missing check, one upsert attempt and one successful upsert, with zero
+other upserts, errors or exceptions. `IdsPerPage=1000` was restored.
+Private Cosmos body/ETag and the unchanged production API both verified
+the expected game.
+
+The approved 15-minute observation passed from `09:09:14Z` through
+`09:24:39Z`: 15 samples found both hubs empty, the candidate ETag and API
+response unchanged, and zero unexpected starts, writes, errors or
+exceptions. All five replacement starters remained disabled.
+
+**Partial operational switch and fail-closed recovery:** Enabling only the
+replacement production timer succeeded, but Azure rejected changing the
+legacy metric alert's scope because Flex exposes no `Http5xx` metric.
+Actual Flex metric definitions contain execution-count/units, memory and
+CPU signals but no failure/HTTP metric. The alert remained enabled and
+source-scoped. No target instance started. The approved abort restored
+the production timer flag to `true`; all five replacement starters are
+disabled again, both hubs are empty, source quarantine is intact, and the
+temporary Cosmos reader was removed and verified absent.
+
+The existing source metric alert should remain during seven-day rollback
+retention. The smallest compatible replacement is one new prod-only
+scheduled-query alert on the existing Log Analytics workspace/action
+group, scoped in KQL to `AppRoleName == "gamer-uncle-prod-function-flex"`
+and firing on `AppExceptions` or error-severity `AppTraces`. This monitors
+Durable/background failures more accurately than the unavailable HTTP
+metric. It is a new Azure Monitor resource with recurring alert-evaluation
+cost, so it requires a focused approval before creation. After validation
+and creation, re-enable only the Flex production timer and verify no
+past-due instance; then continue the already-approved repository
+publication. Do not weaken monitoring or enable scheduling before this
+decision.
+
+**Flex alert validation proof:** Session Bicep compiled and linted, and
+the KQL executed successfully against the existing workspace with current
+zero matching rows. Provider validation/Incremental what-if at
+`2027-01-01T18:58:48Z` showed exactly one Create:
+`gamer-uncle-prod-function-flex-failures`; zero modifications/deletions.
+Compiled SHA-256 is
+`4f821f1628180f64838cd099308c7300f91044690e198b7c9e9c163287b3dbaa`.
+The production timer remained disabled. The alert reuses only the existing
+workspace/action group and creates no identity or role assignment. No
+Node.js or application build is involved.
+
+Evidence: session `prod-flex-failure-alert-validation.json`,
+`prod-flex-failure-alert-what-if.json`,
+`prod-flex-failure-alert-build-verification.json`, and
+`prod-flex-failure-alert-role-verification.json`.
+
+### Operational switch completed
+
+**Status:** Verified. Deployment
+`prod-flex-failure-alert-20270101` created exactly one scheduled-query
+alert at `2027-01-01T19:01:12Z`, using compiled template SHA-256
+`4f821f1628180f64838cd099308c7300f91044690e198b7c9e9c163287b3dbaa`.
+Live readback confirmed severity 2, five-minute evaluation, 15-minute
+window, existing workspace/action group, and KQL limited to Flex
+`AppExceptions` or error-severity `AppTraces`.
+
+At `19:02:28Z`, only
+`AzureWebJobs.GameSyncTimerTriggerProd.Disabled` changed to `false` on
+the Flex app. The other four replacement starters remain disabled.
+After a two-minute readiness window, the Flex hub remained empty, proving
+that no past-due orchestration was started. Source ingress remains HTTP
+403 and all five source flags remain true.
+
+Operational verification completed at `19:04:46Z`. This timestamp starts
+the approved seven-day legacy retention period; retain the source and
+its reader/rollback evidence through `2027-01-08T19:04:46Z` unless a
+separate rollback decision extends it. No cleanup was performed.
+
+The original source-scoped `Http5xx` metric alert remains enabled during
+rollback retention. Future repository alert deployments must omit that
+incompatible prod metric resource and preserve the new role-scoped log
+alert. Evidence: session `prod-flex-failure-alert-deployment.json` and
+`prod-operational-switch-resume1.json`.
+
+### Repository operational alignment
+
+**Status:** Validated for publication. Branch
+`users/rajsin/v4.0.17` updates the prod alert pipeline lookup to Flex,
+keeps the incompatible `Http5xx` metric alert dev-only, and defines the
+live prod Flex failure KQL alert in the normal alert Bicep. Safe
+production diagnostics/status/monitoring default to Flex. Explicit manual
+trigger scripts use the master key in an HTTP header and pass bounded
+request bodies instead of changing `SyncGameCount` app settings. The
+legacy `quick-function-fix.ps1` remains source-specific because its
+identity/settings/role mutations are not safe for Flex.
+
+Validation:
+
+- Full alert Bicep lint/build passed. The pre-existing unused
+  `appInsightsId` warning remains unchanged.
+- Full prod alert provider validation passed. What-if showed no
+  creates/deletes after the live alert creation; 12 existing log-alert
+  criteria arrays appeared as provider-level modifications, a known
+  full-template representation difference. No full alert deployment was
+  executed from this branch.
+- All 56 pipeline configuration tests passed, including three new
+  regression tests for Flex alert lookup, role-scoped failure monitoring,
+  and safe operational scripts.
+- All seven modified PowerShell scripts parsed successfully; diff
+  whitespace checks passed.
+
+The live operational switch remains the authoritative current state:
+source quarantined; Flex production timer enabled; four other Flex
+starters disabled; compatible Flex failure alert enabled; both hubs empty
+at switch verification. Repository publication does not redeploy or
+repeat the canary.
+
+Evidence: session `prod-ranked-canary-journal.json`,
+`prod-ranked-canary-observation-result.json`,
+`prod-operational-switch-failure-inspection.json`,
+`prod-operational-switch-abort.json`,
+`prod-operational-switch-abort-verification.json`, and
+`prod-flex-metric-definitions.json`.
+
+**Operator approval:** The operator explicitly approved creating one
+prod-only Flex failure scheduled-query alert with recurring evaluation
+cost, reusing the existing Log Analytics workspace and action group.
+Keep the source metric alert through rollback retention. After validation
+and successful alert creation, complete the previously approved timer
+switch and repository publication.
+
+**Status:** Validated. Require the new alert preview to show
+exactly one create and no modification/deletion. Its KQL must select only
+`gamer-uncle-prod-function-flex` exceptions and error-severity traces.
+Verify the existing workspace/action group, query syntax, alert cadence,
+severity and fail-closed timer state before creation. No other monitoring,
+starter, schedule or source change is included.
