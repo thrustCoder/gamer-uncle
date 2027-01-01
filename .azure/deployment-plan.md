@@ -1206,7 +1206,6 @@ create a restore account, grant access, or change any app configuration.
    separate cleanup approval for only the new recovery resources. No
    deletion of source data, automatic repair, or production rollback is
    part of this proposal.
-
 ### Production empty bootstrap apply preflight
 
 **Status:** Preflight passed; approved empty bootstrap deployed and verified
