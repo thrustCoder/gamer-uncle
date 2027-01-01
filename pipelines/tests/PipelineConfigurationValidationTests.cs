@@ -203,6 +203,66 @@ namespace GamerUncle.Pipeline.Tests
         }
 
         [TestMethod]
+        public void Pipeline_ProductionAlertDeployment_ShouldTargetFlexFunction()
+        {
+            var pipelineContent = File.ReadAllText(_pipelineConfigPath);
+
+            Assert.IsTrue(
+                pipelineContent.Contains("az functionapp show --name gamer-uncle-prod-function-flex --resource-group gamer-uncle-prod-rg"),
+                "Production alert deployment should resolve the Flex Function App resource ID");
+            Assert.IsFalse(
+                pipelineContent.Contains("functionAppId=$(az functionapp show --name gamer-uncle-prod-function --resource-group gamer-uncle-prod-rg"),
+                "Production alert deployment must not retarget alerts to the quarantined legacy app");
+        }
+
+        [TestMethod]
+        public void Alerts_ProductionFunctionFailures_ShouldUseFlexRoleScopedLogs()
+        {
+            var repositoryRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_pipelineConfigPath)!, ".."));
+            var metricAlerts = File.ReadAllText(Path.Combine(repositoryRoot, "infrastructure", "alerts", "metric-alerts.bicep"));
+            var logAlerts = File.ReadAllText(Path.Combine(repositoryRoot, "infrastructure", "alerts", "log-alerts.bicep"));
+
+            Assert.IsTrue(
+                metricAlerts.Contains("resource functionFailureAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!isProd)"),
+                "The legacy Http5xx metric alert should remain dev-only because Flex does not expose that metric");
+            Assert.IsTrue(
+                logAlerts.Contains("name: 'gamer-uncle-${environment}-function-flex-failures'") &&
+                logAlerts.Contains("AppRoleName == \"gamer-uncle-prod-function-flex\"") &&
+                logAlerts.Contains("AppExceptions") &&
+                logAlerts.Contains("SeverityLevel >= 3"),
+                "Production should monitor Flex failures through role-scoped exceptions and error traces");
+        }
+
+        [TestMethod]
+        public void OperationalFunctionScripts_ShouldTargetFlexWithoutMutatingSyncSettings()
+        {
+            var repositoryRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_pipelineConfigPath)!, ".."));
+            var trigger = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "trigger-prod-durable-function.ps1"));
+            var test = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "test-prod-function.ps1"));
+            var monitor = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "Monitor-DurableFunction.ps1"));
+            var status = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "check-durable-function-status.ps1"));
+
+            foreach (var script in new[] { trigger, test, monitor, status })
+            {
+                Assert.IsTrue(script.Contains("gamer-uncle-prod-function-flex"),
+                    "Production operational scripts should default to the Flex app");
+            }
+
+            foreach (var script in new[] { trigger, test, monitor })
+            {
+                Assert.IsFalse(script.Contains("appsettings set"),
+                    "Manual sync scripts should pass a bounded request body instead of restarting the app to change SyncGameCount");
+                Assert.IsTrue(script.Contains("masterKey") && script.Contains("x-functions-key"),
+                    "Disabled HTTP starters must be invoked explicitly with the master key in a header");
+            }
+
+            Assert.IsTrue(status.Contains("GamerUncleProdNet10Flex") &&
+                          status.Contains("systemKeys.durabletask_extension") &&
+                          status.Contains("x-functions-key"),
+                "Status checks should target the isolated Flex hub with its Durable system key");
+        }
+
+        [TestMethod]
         public void Pipeline_ProductionE2ETestsShouldHaveStricterTimeout()
         {
             // Arrange

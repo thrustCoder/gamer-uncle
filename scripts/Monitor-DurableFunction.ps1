@@ -3,7 +3,7 @@
 
 param(
     [string]$ResourceGroup = "gamer-uncle-prod-rg",
-    [string]$FunctionAppName = "gamer-uncle-prod-function",
+    [string]$FunctionAppName = "gamer-uncle-prod-function-flex",
     [switch]$TriggerSync,
     [int]$SyncCount = 1,
     [string]$CheckInstanceId
@@ -36,12 +36,18 @@ function Test-ManagedIdentityConfig {
     $identity = az functionapp identity show --name $FunctionAppName --resource-group $ResourceGroup | ConvertFrom-Json
     
     if ($identity.type -like "*SystemAssigned*") {
-        Write-StatusMessage "✅ System-assigned managed identity is enabled" -Color Green
-        Write-StatusMessage "   Principal ID: $($identity.principalId)" -Color White
+        $principalId = $identity.principalId
+    } elseif ($identity.type -like "*UserAssigned*") {
+        $principalId = @($identity.userAssignedIdentities.PSObject.Properties)[0].Value.principalId
+    }
+
+    if ($principalId) {
+        Write-StatusMessage "✅ Managed identity is enabled ($($identity.type))" -Color Green
+        Write-StatusMessage "   Principal ID: $principalId" -Color White
         
         # Check RBAC assignments
         $roleAssignments = az cosmosdb sql role assignment list --account-name gamer-uncle-prod-cosmos --resource-group $ResourceGroup | ConvertFrom-Json
-        $hasAccess = $roleAssignments | Where-Object { $_.principalId -eq $identity.principalId }
+        $hasAccess = $roleAssignments | Where-Object { $_.principalId -eq $principalId }
         
         if ($hasAccess) {
             Write-StatusMessage "✅ Cosmos DB RBAC assignment found" -Color Green
@@ -51,7 +57,7 @@ function Test-ManagedIdentityConfig {
         
         return $true
     } else {
-        Write-StatusMessage "❌ No system-assigned managed identity" -Color Red
+        Write-StatusMessage "❌ No managed identity" -Color Red
         return $false
     }
 }
@@ -66,22 +72,21 @@ function Invoke-DurableFunctionSync {
     
     # Get access key
     $masterKey = az functionapp keys list --name $FunctionAppName --resource-group $ResourceGroup | ConvertFrom-Json
-    $accessKey = if ($masterKey.functionKeys.default) { $masterKey.functionKeys.default } else { $masterKey.masterKey }
+    $accessKey = $masterKey.masterKey
     
     if (-not $accessKey) {
         Write-StatusMessage "❌ Could not retrieve access key" -Color Red
         return $null
     }
     
-    # Set sync count
-    az functionapp config appsettings set --name $FunctionAppName --resource-group $ResourceGroup --settings "SyncGameCount=$SyncCount" | Out-Null
-    
     # Trigger function
     $hostName = $functionApp.defaultHostName
-    $functionUrl = "https://$hostName/api/GameSyncHttpStart?code=$accessKey"
+    $functionUrl = "https://$hostName/api/GameSyncHttpStart"
     
     try {
-        $response = Invoke-RestMethod -Uri $functionUrl -Method Post -ContentType "application/json" -Body "{}"
+        $body = @{ count = $SyncCount } | ConvertTo-Json -Compress
+        $response = Invoke-RestMethod -Uri $functionUrl -Method Post `
+            -Headers @{ "x-functions-key" = $accessKey } -ContentType "application/json" -Body $body
         Write-StatusMessage "✅ Function triggered successfully!" -Color Green
         Write-StatusMessage "   Instance ID: $($response.instanceId)" -Color Green
         Write-StatusMessage "   Expected to sync $SyncCount games" -Color White

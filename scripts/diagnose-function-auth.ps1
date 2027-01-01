@@ -3,7 +3,7 @@
 
 param(
     [string]$ResourceGroup = "gamer-uncle-prod-rg",
-    [string]$FunctionAppName = "gamer-uncle-prod-function",
+    [string]$FunctionAppName = "gamer-uncle-prod-function-flex",
     [string]$CosmosAccountName = "gamer-uncle-prod-cosmos"
 )
 
@@ -26,12 +26,12 @@ try {
 Write-Host "`n2. Checking Managed Identity..." -ForegroundColor Yellow
 try {
     $identity = az functionapp identity show --name $FunctionAppName --resource-group $ResourceGroup | ConvertFrom-Json
-    if ($identity.type -eq "SystemAssigned") {
+    if ($identity.type -like "*SystemAssigned*") {
         Write-Host "✅ System-assigned managed identity is enabled" -ForegroundColor Green
         Write-Host "   Principal ID: $($identity.principalId)" -ForegroundColor White
         Write-Host "   Tenant ID: $($identity.tenantId)" -ForegroundColor White
         $principalId = $identity.principalId
-    } elseif ($identity.type -eq "UserAssigned") {
+    } elseif ($identity.type -like "*UserAssigned*") {
         Write-Host "✅ User-assigned managed identity is enabled" -ForegroundColor Green
         $userAssignedIdentities = $identity.userAssignedIdentities
         $firstIdentity = $userAssignedIdentities.PSObject.Properties | Select-Object -First 1
@@ -85,15 +85,13 @@ try {
 # 5. Check RBAC role assignments for the function app
 Write-Host "`n5. Checking Cosmos DB Role Assignments..." -ForegroundColor Yellow
 try {
-    $cosmosResourceId = "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/$ResourceGroup/providers/Microsoft.DocumentDB/databaseAccounts/$CosmosAccountName"
-    
-    # Check for Cosmos DB built-in roles
-    $roleAssignments = az role assignment list --assignee $principalId --scope $cosmosResourceId | ConvertFrom-Json
+    $roleAssignments = az cosmosdb sql role assignment list --account-name $CosmosAccountName --resource-group $ResourceGroup | ConvertFrom-Json
+    $roleAssignments = @($roleAssignments | Where-Object { $_.principalId -eq $principalId })
     
     if ($roleAssignments.Count -gt 0) {
         Write-Host "✅ Found role assignments:" -ForegroundColor Green
         foreach ($assignment in $roleAssignments) {
-            Write-Host "   Role: $($assignment.roleDefinitionName)" -ForegroundColor White
+            Write-Host "   Role definition: $($assignment.roleDefinitionId)" -ForegroundColor White
             Write-Host "   Scope: $($assignment.scope)" -ForegroundColor White
         }
     } else {

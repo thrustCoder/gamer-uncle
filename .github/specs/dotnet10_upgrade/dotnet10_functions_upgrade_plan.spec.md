@@ -10,9 +10,11 @@
 
 - **Deadline**: 10 November 2026
 - **Live Azure assessment**: 8 November 2026; read-only refreshes on 10, 17, 19, and 20 November and 26 December 2026
-- **Spec updated**: 27 December 2026 (local time; verification timestamps below are UTC)
-- **Runway**: The support deadline has passed; both source apps still use .NET 8.
-  Treat unsupported-runtime exposure as urgent without bypassing rollout gates.
+- **Spec updated**: 1 January 2027 (verification timestamps below are UTC)
+- **Runway**: The support deadline has passed. The retained source apps still use .NET 8,
+  but the validated .NET 10 Flex replacements are deployed. Production source starts are
+  quarantined and production scheduling now belongs only to Flex; retain rollback state
+  through the approved seven-day period before separately approved cleanup.
 - **Affected subscription**: `e1a26719-3504-42e4-bc8c-05aa63259e4b` (Visual Studio Enterprise Subscription)
 - **Status**: Repository implementation and the preflight evidence were merged in
   [PR #166](https://github.com/thrustCoder/gamer-uncle/pull/166) on 17 November 2026
@@ -21,15 +23,13 @@
   Dev provisioning configuration and the deployment-guard fix merged in
   [PR #167](https://github.com/thrustCoder/gamer-uncle/pull/167) on 27 December 2026
   (merge commit `d0333c1e844a8ec2f822e11f2fae8c9c823fa1b0`).
-  The user subsequently approved and completed only the empty, disabled dev bootstrap
-  described below: the app/plan/storage and four scoped grants are provisioned.
-  The November Azure Portal diagnostic reported a West US Flex quota of 512,000 MB
-  with usage within limits; refresh immediately before the first approved run.
-  Azure DevOps pipeline authorization and the CI principal's dev ARM role are confirmed.
-  The single-operator approval change must reach `main` before it applies to a run.
-  A fresh quota check, a scoped main-branch run, and real dev workload validation remain pending.
-  Further provisioning/access changes, code deployment, sync execution, and cutover remain
-  separately gated.
+  PRs #168-#173 completed single-operator gates, exact-artifact deployment and promotion
+  fixes; PR #174 merged the production Flex infrastructure. Dev workload, restart/replay,
+  payload and API validation passed. Production run 870 deployed the identical retained ZIP.
+  The ranked canary `bgg-421041`, API/ETag verification and 15-minute observation passed.
+  Legacy ingress/starters are quarantined, the Flex failure log alert is live, and only
+  `GameSyncTimerTriggerProd` is enabled on Flex. Repository operational-reference alignment
+  is being published on `users/rajsin/v4.0.17`; merge and later legacy cleanup remain gated.
 
 This specification establishes the proposed change, approval gates, and acceptance criteria.
 Updating or approving this document does not authorize provisioning, deployment, disabling
@@ -672,6 +672,26 @@ Application rollback does not roll back Cosmos writes. Before live-data verifica
 5. Verify repaired documents through Cosmos and the unchanged API before declaring recovery
    complete. If concurrent changes make repair ambiguous, stop and escalate rather than guessing.
 
+### Approved recovery-scope amendment: 31 December 2026 Pacific time
+
+The operator approved deferring the Support-dependent whole-database periodic-backup restore
+rehearsal. It is no longer a prerequisite for preparing a bounded production canary. The narrower
+recovery gate uses the already-passed isolated dev selective-repair/ETag-conflict exercise and
+requires private pre-write snapshots for every separately approved canary document, with
+post-write ETags and instance correlation. Do not repeat the dev fault exercise merely to
+replace the deferred restore drill.
+
+This is accepted limited recovery coverage, not proof of whole-database restoration or achieved
+four-hour RPO/24-hour RTO. Those objectives remain unverified; selective repair does not cover
+bulk corruption, database loss or changes without retained snapshots. Any repair, deletion or
+restoration still needs its applicable scoped approval.
+
+The amendment authorizes planning only. Unknown legacy callers/key holders, source starter
+isolation and drain, exact canary inputs, performance/observation/abort limits, and explicit
+production write/cutover approvals remain gates. Do not change backup mode, reduce retention,
+create restore resources or enable production starters under this amendment. No Support request
+has been submitted; dev retention remains at its separately approved seven days.
+
 ---
 
 ## Implementation Steps and Status
@@ -715,7 +735,7 @@ The Functions upgrade must be verifiable without deploying a net10 artifact to a
   or enable replacement starters; locally exercise fail-closed deployment guards.
 - [x] Validate server-expanded pipeline/task configuration in Azure DevOps for the exact pushed
   commit, including default-off conditions, approval gates, and preserved output-hash references.
-- [ ] Verify runtime output-hash propagation and target permissions through the separately approved
+- [x] Verify runtime output-hash propagation and target permissions through the separately approved
   disabled dev code deployment before any production deployment; preview does not execute these tasks.
 
 ### Phase 2: Dev replacement and validation
@@ -726,14 +746,14 @@ Dev must exercise the same hosting, identity, storage, and deployment approach i
   starters disabled.
 - [x] Obtain actual West US quota/usage evidence through the region-selected Flex diagnostic;
   retain its timestamps/precision limits and refresh before an approved deployment or execution.
-- [ ] Configure dependencies and deploy through the updated pipeline.
-- [ ] Verify runtime/configuration, expected functions, HTTP behavior, identity access, and telemetry.
-- [ ] Run a small approved sync to terminal completion and confirm the expected Cosmos result.
-- [ ] Complete the representative ranked/continuation/restart regression exercises, payload
+- [x] Configure dependencies and deploy through the updated pipeline.
+- [x] Verify runtime/configuration, expected functions, HTTP behavior, identity access, and telemetry.
+- [x] Run a small approved sync to terminal completion and confirm the expected Cosmos result.
+- [x] Complete the representative ranked/continuation/restart regression exercises, payload
   comparison, and unchanged API functional tests; retain results and the exact artifact hash.
-- [ ] Rehearse cutover and rollback, including a nonterminal orchestration and duplicate-start
+- [x] Rehearse cutover and rollback, including a nonterminal orchestration and duplicate-start
   prevention; preserve evidence and identify any behavior differences.
-- [ ] Rehearse selective data recovery with ETag conflict handling and verify API readback.
+- [x] Rehearse selective data recovery with ETag conflict handling and verify API readback.
 - [ ] Complete the approved dev cutover: prevent new source starts, drain source instances, update
   callers/monitoring, and enable scheduling only on the replacement.
 
@@ -741,28 +761,28 @@ Dev must exercise the same hosting, identity, storage, and deployment approach i
 
 Production promotion requires recorded dev evidence and explicit approval for production changes.
 
-- [ ] Provision/configure the approved prod replacement with isolated state and all five starters disabled.
-- [ ] Deploy the same validated artifact; perform only non-writing readiness checks or use an
+- [x] Provision/configure the approved prod replacement with isolated state and all five starters disabled.
+- [x] Deploy the same validated artifact; perform only non-writing readiness checks or use an
   approved isolated validation container while the source can still write production data.
-- [ ] Confirm backup/recovery readiness and capture approved pre-write document evidence.
-- [ ] Prevent all new HTTP/timer starts on the source; drain and account for all nonterminal
+- [x] Confirm the approved narrower recovery readiness and capture pre-write absence evidence.
+- [x] Prevent all new HTTP/timer starts on the source; drain and account for all nonterminal
   instances while keeping its orchestration/activity processing available.
-- [ ] With source drain confirmed, run the approved bounded live-data canary with replacement
+- [x] With source drain confirmed, run the approved bounded live-data canary with replacement
   timers still disabled; verify documents, API readback, telemetry, and completion deadline.
-- [ ] Pass the signed-off observation/abort gate and approved bounded ranked-workload equivalent.
-- [ ] Switch approved operational callers, pipeline targets, keys, monitoring, and alert references.
-- [ ] Enable production scheduling on only the replacement after the observation gate and source
+- [x] Pass the signed-off observation/abort gate and approved bounded ranked-workload equivalent.
+- [x] Switch the live monitoring target and prepare repository operational-reference updates.
+- [x] Enable production scheduling on only the replacement after the observation gate and source
   starter isolation have been explicitly approved.
-- [ ] Confirm completion, Cosmos results, telemetry, and absence of duplicate or stranded sync work.
+- [x] Confirm completion, Cosmos results, telemetry, and absence of duplicate or stranded sync work.
 
 ### Phase 4: Observe and close
 
 Closure follows operational evidence, not merely a deployment-task success or advisory refresh.
 
-- [ ] Record runtime, artifact, app names, identities, validation instance IDs, and cutover results.
-- [ ] Confirm a scheduled execution or approved equivalent and review errors, latency, throttling,
+- [x] Record runtime, artifact, app names, identities, validation instance IDs, and cutover results.
+- [x] Confirm an approved ranked equivalent and review errors, latency, throttling,
   resource use, and cost against the recorded baseline and approved numeric limits.
-- [ ] Retain the old app, storage/history, and artifact for the approved rollback period, with its
+- [x] Retain the old app, storage/history, and artifact for the approved rollback period, with its
   starters disabled; cleanup requires separate approval.
 - [ ] Review advisory `0RYZ-CKZ` for eventual clearance. Refresh can lag, and retaining old net8
   apps may keep them listed; track this explicitly rather than treating clearance as immediate.
