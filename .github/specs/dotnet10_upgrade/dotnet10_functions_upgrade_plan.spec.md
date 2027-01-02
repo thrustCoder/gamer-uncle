@@ -27,9 +27,11 @@
   fixes; PR #174 merged the production Flex infrastructure. Dev workload, restart/replay,
   payload and API validation passed. Production run 870 deployed the identical retained ZIP.
   The ranked canary `bgg-421041`, API/ETag verification and 15-minute observation passed.
-  Legacy ingress/starters are quarantined, the Flex failure log alert is live, and only
-  `GameSyncTimerTriggerProd` is enabled on Flex. Repository operational-reference alignment
-  is being published on `users/rajsin/v4.0.17`; merge and later legacy cleanup remain gated.
+  Legacy ingress/starters are quarantined in both environments; the role-scoped Flex failure
+  alerts are live, and only each environment's matching Flex timer is enabled. PR #175 merged
+  the production operational alignment. The approved `users/rajsin/v4.0.18` follow-up removes
+  the obsolete Function metric lookup and generalizes future Flex monitoring to dev/prod.
+  Merge and later legacy cleanup remain gated.
 
 This specification establishes the proposed change, approval gates, and acceptance criteria.
 Updating or approving this document does not authorize provisioning, deployment, disabling
@@ -754,7 +756,7 @@ Dev must exercise the same hosting, identity, storage, and deployment approach i
 - [x] Rehearse cutover and rollback, including a nonterminal orchestration and duplicate-start
   prevention; preserve evidence and identify any behavior differences.
 - [x] Rehearse selective data recovery with ETag conflict handling and verify API readback.
-- [ ] Complete the approved dev cutover: prevent new source starts, drain source instances, update
+- [x] Complete the approved dev cutover: prevent new source starts, drain source instances, update
   callers/monitoring, and enable scheduling only on the replacement.
 
 ### Phase 3: Production replacement and cutover

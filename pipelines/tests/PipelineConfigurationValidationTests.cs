@@ -203,34 +203,34 @@ namespace GamerUncle.Pipeline.Tests
         }
 
         [TestMethod]
-        public void Pipeline_ProductionAlertDeployment_ShouldTargetFlexFunction()
+        public void Pipeline_AlertDeployment_ShouldNotRequireFunctionResourceLookup()
         {
             var pipelineContent = File.ReadAllText(_pipelineConfigPath);
 
-            Assert.IsTrue(
-                pipelineContent.Contains("az functionapp show --name gamer-uncle-prod-function-flex --resource-group gamer-uncle-prod-rg"),
-                "Production alert deployment should resolve the Flex Function App resource ID");
             Assert.IsFalse(
-                pipelineContent.Contains("functionAppId=$(az functionapp show --name gamer-uncle-prod-function --resource-group gamer-uncle-prod-rg"),
-                "Production alert deployment must not retarget alerts to the quarantined legacy app");
+                pipelineContent.Contains("functionAppId=$(az functionapp show"),
+                "Flex failure alerts use role-scoped logs and must not depend on a Function App resource metric lookup");
         }
 
         [TestMethod]
-        public void Alerts_ProductionFunctionFailures_ShouldUseFlexRoleScopedLogs()
+        public void Alerts_FunctionFailures_ShouldUseEnvironmentScopedFlexLogs()
         {
             var repositoryRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_pipelineConfigPath)!, ".."));
             var metricAlerts = File.ReadAllText(Path.Combine(repositoryRoot, "infrastructure", "alerts", "metric-alerts.bicep"));
             var logAlerts = File.ReadAllText(Path.Combine(repositoryRoot, "infrastructure", "alerts", "log-alerts.bicep"));
 
             Assert.IsTrue(
-                metricAlerts.Contains("resource functionFailureAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!isProd)"),
-                "The legacy Http5xx metric alert should remain dev-only because Flex does not expose that metric");
+                !metricAlerts.Contains("resource functionFailureAlert") &&
+                !metricAlerts.Contains("metricName: 'Http5xx'"),
+                "Future alert deployments must omit the unsupported Function App Http5xx metric");
             Assert.IsTrue(
                 logAlerts.Contains("name: 'gamer-uncle-${environment}-function-flex-failures'") &&
-                logAlerts.Contains("AppRoleName == \"gamer-uncle-prod-function-flex\"") &&
+                logAlerts.Contains("var flexFunctionRole = 'gamer-uncle-${environment}-function-flex'") &&
+                logAlerts.Contains("replace(flexFunctionFailureQueryTemplate, '__FLEX_FUNCTION_ROLE__', flexFunctionRole)") &&
+                logAlerts.Contains("resource flexFunctionFailureAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {") &&
                 logAlerts.Contains("AppExceptions") &&
                 logAlerts.Contains("SeverityLevel >= 3"),
-                "Production should monitor Flex failures through role-scoped exceptions and error traces");
+                "Both environments should monitor Flex failures through role-scoped exceptions and error traces");
         }
 
         [TestMethod]

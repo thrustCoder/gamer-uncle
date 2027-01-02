@@ -37,18 +37,20 @@ var voiceFailureQuery = 'AppMetrics | where Name == "voice.audio_failures_total"
 // Note the agent stage is already covered independently by Alert #4.
 var voiceDurationQuery = 'AppMetrics | where Name == "voice.total_duration_ms" | where isempty(SyntheticSource) | summarize p95 = percentile(Sum, 95), datapoints = count() | where datapoints >= ${isProd ? '3' : '1'} and p95 > ${isProd ? '30000' : '25000'}'
 var funcDurationQuery = 'AppRequests | where AppRoleName has "function" or SDKVersion has "azurefunctions" | summarize p95 = percentile(DurationMs, 95), datapoints = count() | where datapoints > 0 and p95 > ${isProd ? '30000' : '60000'}'
-var flexFunctionFailureQuery = '''
+var flexFunctionRole = 'gamer-uncle-${environment}-function-flex'
+var flexFunctionFailureQueryTemplate = '''
 union
 (AppExceptions
-| where AppRoleName == "gamer-uncle-prod-function-flex"
+| where AppRoleName == "__FLEX_FUNCTION_ROLE__"
 | project TimeGenerated),
 (AppTraces
-| where AppRoleName == "gamer-uncle-prod-function-flex"
+| where AppRoleName == "__FLEX_FUNCTION_ROLE__"
 | where SeverityLevel >= 3
 | project TimeGenerated)
 | summarize failures = count()
 | where failures > 0
 '''
+var flexFunctionFailureQuery = replace(flexFunctionFailureQueryTemplate, '__FLEX_FUNCTION_ROLE__', flexFunctionRole)
 
 // ============================================================================
 // Alert #2 — HTTP 5xx Spike (Sev2)
@@ -674,7 +676,7 @@ resource functionDurationAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-1
 // Alert #13 — Flex Function Execution Failures (Sev2)
 // Flex Consumption doesn't expose the legacy Http5xx platform metric.
 // ============================================================================
-resource flexFunctionFailureAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = if (environment == 'prod') {
+resource flexFunctionFailureAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
   name: 'gamer-uncle-${environment}-function-flex-failures'
   location: resourceGroup().location
   properties: {
