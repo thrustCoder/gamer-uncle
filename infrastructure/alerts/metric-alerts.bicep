@@ -19,9 +19,6 @@ param appServicePlanId string
 @description('Resource ID of the Cosmos DB account (e.g. gamer-uncle-{env}-cosmos)')
 param cosmosDbAccountId string
 
-@description('Resource ID of the Function App (e.g. gamer-uncle-{env}-function)')
-param functionAppId string
-
 @description('Resource ID of the AI Services / Cognitive Services account')
 param aiServicesAccountId string
 
@@ -36,7 +33,6 @@ var cosmos429Threshold = isProd ? 0 : 5
 var cosmosRuPctThreshold = isProd ? 70 : 85
 
 // Alert #13 — Function Execution Failures
-var functionFailureThreshold = isProd ? 0 : 2
 
 // Alert #18 — App Service CPU %
 var cpuThreshold = isProd ? 80 : 90
@@ -147,43 +143,6 @@ resource cosmosRuAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
           operator: 'GreaterThan'
           threshold: cosmosRuPctThreshold
           timeAggregation: 'Average'
-          criterionType: 'StaticThresholdCriterion'
-        }
-      ]
-    }
-    actions: [
-      {
-        actionGroupId: actionGroupId
-      }
-    ]
-  }
-}
-
-// ============================================================================
-// Alert #13 — Function Execution Failures (Sev2)
-// ============================================================================
-// Flex Consumption doesn't expose the legacy Http5xx site metric. Prod uses
-// the role-scoped log alert in log-alerts.bicep; retain this metric alert for dev.
-resource functionFailureAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!isProd) {
-  name: 'gamer-uncle-${environment}-function-failures'
-  location: 'Global'
-  properties: {
-    description: 'Alert #13: Durable Function activities are failing. BGG data freshness may degrade.'
-    severity: 2
-    enabled: true
-    evaluationFrequency: 'PT15M'
-    windowSize: 'PT1H'
-    scopes: [functionAppId]
-    criteria: {
-      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
-      allOf: [
-        {
-          name: 'FunctionFailures'
-          metricName: 'Http5xx'
-          metricNamespace: 'Microsoft.Web/sites'
-          operator: 'GreaterThan'
-          threshold: functionFailureThreshold
-          timeAggregation: 'Total'
           criterionType: 'StaticThresholdCriterion'
         }
       ]

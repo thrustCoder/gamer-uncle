@@ -16,7 +16,6 @@
 //       appServiceId=/subscriptions/.../Microsoft.Web/sites/gamer-uncle-{env}-app-svc \
 //       appServicePlanId=/subscriptions/.../Microsoft.Web/serverfarms/gamer-uncle-{env}-app-plan \
 //       cosmosDbAccountId=/subscriptions/.../Microsoft.DocumentDB/databaseAccounts/gamer-uncle-{env}-cosmos \
-//       functionAppId=/subscriptions/.../Microsoft.Web/sites/gamer-uncle-{env}-function \
 //       appInsightsId=/subscriptions/.../Microsoft.Insights/components/gamer-uncle-{env}-app-insights \
 //       aiServicesAccountId=/subscriptions/.../Microsoft.CognitiveServices/accounts/gamer-uncle-{env}-foundry
 // ============================================================================
@@ -38,9 +37,6 @@ param appServicePlanId string
 
 @description('Resource ID of the Cosmos DB account (e.g. gamer-uncle-{env}-cosmos)')
 param cosmosDbAccountId string
-
-@description('Resource ID of the Function App (e.g. gamer-uncle-{env}-function)')
-param functionAppId string
 
 @description('Resource ID of the Application Insights instance')
 param appInsightsId string
@@ -73,7 +69,6 @@ module metricAlerts 'metric-alerts.bicep' = {
     appServiceId: appServiceId
     appServicePlanId: appServicePlanId
     cosmosDbAccountId: cosmosDbAccountId
-    functionAppId: functionAppId
     aiServicesAccountId: aiServicesAccountId
   }
 }

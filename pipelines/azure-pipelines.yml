@@ -965,7 +965,6 @@ stages:
               appServiceId=$(az webapp show --name gamer-uncle-dev-app-svc --resource-group gamer-uncle-dev-rg --query id -o tsv) \
               appServicePlanId=$(az appservice plan show --name gamer-uncle-dev-app-plan --resource-group gamer-uncle-dev-rg --query id -o tsv) \
               cosmosDbAccountId=$(az cosmosdb show --name gamer-uncle-dev-cosmos --resource-group gamer-uncle-dev-rg --query id -o tsv) \
-              functionAppId=$(az functionapp show --name gamer-uncle-dev-function --resource-group gamer-uncle-dev-rg --query id -o tsv) \
               appInsightsId=$(az monitor app-insights component show --app gamer-uncle-dev-app-insights --resource-group gamer-uncle-dev-rg --query id -o tsv) \
               aiServicesAccountId=$(az cognitiveservices account show --name gamer-uncle-dev-foundry --resource-group gamer-uncle-dev-rg --query id -o tsv) \
               logAnalyticsWorkspaceId=$(az monitor log-analytics workspace show --workspace-name gamer-uncle-dev-log-analytics-ws --resource-group gamer-uncle-dev-rg --query id -o tsv) \
@@ -1438,7 +1437,6 @@ stages:
               appServiceId=$(az webapp show --name gamer-uncle-prod-app-svc --resource-group gamer-uncle-prod-rg --query id -o tsv) \
               appServicePlanId=$(az appservice plan show --name gamer-uncle-prod-app-plan --resource-group gamer-uncle-prod-rg --query id -o tsv) \
               cosmosDbAccountId=$(az cosmosdb show --name gamer-uncle-prod-cosmos --resource-group gamer-uncle-prod-rg --query id -o tsv) \
-              functionAppId=$(az functionapp show --name gamer-uncle-prod-function-flex --resource-group gamer-uncle-prod-rg --query id -o tsv) \
               appInsightsId=$(az monitor app-insights component show --app gamer-uncle-prod-app-insights --resource-group gamer-uncle-prod-rg --query id -o tsv) \
               aiServicesAccountId=$(az cognitiveservices account show --name gamer-uncle-prod-foundry-resourc --resource-group gamer-uncle-prod-rg --query id -o tsv) \
               logAnalyticsWorkspaceId=$(az monitor log-analytics workspace show --workspace-name gamer-uncle-prod-log-analytics-ws --resource-group gamer-uncle-prod-rg --query id -o tsv) \
