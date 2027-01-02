@@ -2243,6 +2243,198 @@ starters disabled; compatible Flex failure alert enabled; both hubs empty
 at switch verification. Repository publication does not redeploy or
 repeat the canary.
 
+### Post-merge status and dev operational cutover proposal
+
+**Status:** PR #175 merged at `2027-01-01T22:11:46Z` as
+`e7cb67e1291439295ff09e55566500c3c97ac532`. Production remains in the
+verified cutover state and awaits only the January 8 rollback-retention
+cleanup decision.
+
+Read-only refresh at `22:15Z` found the remaining advisory scope in dev:
+
+- `gamer-uncle-dev-function` is Running on Linux Y1/.NET 8, with public
+  main/SCM ingress and no starter-disable flags.
+- `gamer-uncle-dev-function-flex` is Running on FC1/.NET 10 isolated,
+  uses the existing dev UAMI, and has all five starters disabled.
+- Both `DurableFunctionsHub` and `GamerUncleDevNet10Flex` returned fully
+  paginated zero-nonterminal inventories.
+- The current dev failure metric alert is enabled and source-scoped to
+  the .NET 8 app. Flex has the same metric limitation as production.
+
+No additional dev workload/canary is proposed. The exact artifact and
+real dev write/readback, ranked, continuation, failure, worker-recovery,
+payload and API validation already passed before production promotion.
+
+**Proposed consolidated dev finish:**
+
+1. Validate/create one dev Flex failure scheduled-query alert using the
+   existing dev Log Analytics workspace and action group. Scope KQL only
+   to `gamer-uncle-dev-function-flex` exceptions/error traces. Keep the
+   source metric alert through rollback retention.
+2. Reconfirm both dev hubs empty twice. Add priority-100 IPv4/IPv6
+   Deny rules to the dev source main and SCM sites, then set only its five
+   starter flags true. Keep the source Running and preserve its code,
+   identity, storage/hub and nonstarter settings.
+3. Enable only
+   `AzureWebJobs.GameSyncTimerTriggerDev.Disabled=false` on dev Flex.
+   Keep its three HTTP starters and production timer disabled. Wait two
+   minutes and require no past-due orchestration, both hubs empty, source
+   ingress HTTP 403 and all source flags true.
+4. Start a seven-day dev rollback-retention clock. Cleanup remains a
+   separate destructive decision. No data write, code deployment, key
+   rotation, source instance termination or production change is included.
+5. Publish a follow-up `users/rajsin/v4.0.18` PR that generalizes the
+   role-scoped Flex failure alert to both environments, removes the
+   incompatible Function `Http5xx` metric resource and now-unused
+   Function resource lookup from future templates, updates migration evidence and
+   adds regression coverage. Do not merge automatically.
+
+This plan introduces one recurring-cost Azure Monitor alert and performs
+the dev scheduling/ingress switch. It requires one explicit approval;
+no repeated engineering or recovery gates follow it.
+
+**Operator approval:** The operator explicitly approved the complete dev
+operational cutover and post-success `users/rajsin/v4.0.18` PR
+publication, without merge or cleanup.
+
+**Status:** Validated. Require the alert preview to show one
+Create/no modifications/deletions, KQL limited to the dev Flex role, and
+existing workspace/action group reuse. Reconfirm source/target hub
+emptiness, exact five-flag states, source baseline and timer-only switch
+contract. Fail closed on any active work, unexpected state or uncertain
+mutation.
+
+**Validation checklist:**
+
+- [x] One dev Flex failure scheduled-query alert only; no RBAC/identity.
+- [x] Both dev hubs empty with complete pagination.
+- [x] Source Running/net8 with public ingress and no flags before switch.
+- [x] Target Running/net10/13 functions/five disabled starters before switch.
+- [x] Source quarantine changes only main/SCM deny rules and five flags.
+- [x] Target switch changes only dev timer to false; no past-due instance.
+- [x] Repository follow-up is limited to dev/prod Flex alert generalization,
+  obsolete Function alert-lookup removal, regression tests and migration evidence.
+
+**Dev cutover validation proof:** Alert Bicep lint/build and KQL execution
+passed. ARM provider validation/what-if showed exactly one Create,
+`gamer-uncle-dev-function-flex-failures`, with zero
+modifications/deletions; compiled SHA-256 is
+`4b41111058fac717398583cf01720c39fd0a9593195aead16172d64280087060`.
+The template reuses the existing dev workspace/action group and contains
+no identity/RBAC or Node.js runtime.
+
+At `2027-01-02T01:33:00Z`, the dev source was Running/net8/public with no
+disable flags; Flex was Running/net10 with 13 functions, five disabled
+starters and `IdsPerPage=1000`. Fully filtered Durable inventories were
+empty and complete for both hubs. No cloud mutation occurred during
+validation.
+
+Evidence: session `dev-flex-failure-alert-what-if.json`,
+`dev-operational-state-validation.json`, and compiled
+`dev-flex-failure-alert.json`.
+
+### Dev operational cutover completed
+
+**Status:** Verified. Deployment `dev-flex-failure-alert-20270102`
+created exactly the approved role-scoped alert. Two complete source/target
+hub checks at `2027-01-02T01:37:51Z` and `01:38:05Z` were empty.
+
+The dev source main/SCM sites were quarantined with priority-100 IPv4/IPv6
+Deny rules and all five source starters disabled. Only
+`AzureWebJobs.GameSyncTimerTriggerDev.Disabled=false` was set on dev Flex;
+its other four starters remain disabled. The source remains Running on
+.NET 8 with plan/identity/nonstarter configuration preserved. Source
+main/SCM probes return HTTP 403. An authoritative source Instances-table
+query and the Flex Durable endpoint both report zero nonterminal work,
+so no past-due orchestration started.
+
+Cutover verification completed at `2027-01-02T01:45:22Z`; the approved
+seven-day dev rollback-retention period ends at
+`2027-01-09T01:45:22Z`. No data write, code deployment, key rotation,
+instance termination or cleanup occurred. Evidence: session
+`dev-flex-failure-alert-deployment.json`,
+`dev-operational-cutover.json`, and
+`dev-source-post-quarantine-table.json`.
+
+**Security follow-up:** The first post-cutover verifier incorrectly
+serialized legacy dev nonstarter setting values into the session journal,
+including storage connection material. The journal was redacted at
+`01:45:55Z`; 15 sensitive/nonessential values were replaced while the
+verified outcome was retained. No secret was committed, attached to the
+Support draft, or sent to an external service, but the value appeared in
+private session tool output. Rotate the exposed dev source storage key
+and update only the two legacy source settings that use it, subject to
+explicit approval. Keep source quarantine/flags and rollback viability
+intact; do not rotate the unexposed second key.
+
+**Operator approval and key preflight:** The operator explicitly approved
+the focused rotation. Read-only matching at `2027-01-02T02:00:21Z`
+confirmed both `AzureWebJobsStorage` and
+`WEBSITE_CONTENTAZUREFILECONNECTIONSTRING` use storage account
+`gameruncledevfuncstorage` **key1**. Key2 is not used by these settings
+and must not be rotated. No key value was persisted by this preflight.
+
+**Status:** Validated. Reconfirm source quarantine/empty hub
+and exact setting/account/key-name mapping. Regenerate only key1, build
+the two replacement connection strings in memory, update only those two
+legacy source settings, and verify both now match new key1 while old key1
+no longer appears. Preserve key2, all nonconnection settings, source
+Running/net8/ingress/flags, target state and both empty hubs. Never print
+or persist either key/connection string.
+
+**Key-rotation validation proof:** At `2027-01-02T02:01:27Z`, focused
+validation reconfirmed key1 is the sole key used by exactly the two
+approved legacy source settings; key2 remains available and unreferenced
+by them. The source remains Running/quarantined with five flags and zero
+nonterminal work; Flex remains unchanged/idle. No application/Node.js
+build, identity, RBAC, resource or target setting is involved. No key or
+connection-string value was persisted.
+
+Evidence: session `dev-source-key-rotation-preflight.json` and
+`dev-source-key-rotation-validation.json`.
+
+**Key rotation result:** Verified. At `2027-01-02T02:03:40Z`, only
+`gameruncledevfuncstorage` key1 was regenerated. The two approved legacy
+source settings were updated in memory and submitted at `02:03:59Z`.
+Verification at `02:05:28Z` confirmed both settings use new key1, old
+key1 is absent, key2 is unchanged, and no key/connection value was
+persisted.
+
+The quarantined dev source remains Running/net8 with five disabled
+starters, IPv4/IPv6 main/SCM deny rules and zero nonterminal instances.
+The new key can read its Instances table. Flex was not changed.
+Evidence: session `dev-source-key1-rotation.json`.
+
+### Dev repository alignment
+
+**Status:** Validated for the approved `users/rajsin/v4.0.18` follow-up.
+Generalize the role-scoped Flex failure KQL by environment, deploy it for
+both dev and prod in future alert runs, remove the incompatible Function
+`Http5xx` metric resource and its obsolete Function App lookup from future
+templates. Existing source metric alerts
+remain live during retention because deployments are Incremental.
+
+Update regression tests and migration evidence only. Validate Bicep/KQL
+and provider previews against both live environments; no additional
+cloud deployment, workload, key change or schedule switch is part of
+repository publication.
+
+Validation completed:
+
+- Full alert Bicep lint/build passed after using deterministic query-template
+  substitution for environment-specific Flex role names. The existing
+  unused `appInsightsId` warning remains unchanged.
+- All 56 pipeline configuration tests passed.
+- ARM provider validation/what-if passed against both live environments:
+  zero creates/deletes; existing scheduled-query criteria arrays appeared
+  as eight dev and 13 prod provider-level modifications. No alert
+  deployment was executed from this branch.
+- Compiled SHA-256 is
+  `be6d09c433ff9e36d97a4d451c36136e5c5cd317aacdbf5f71c02ca77fe49031`.
+  The obsolete `functionAppId` parameter/lookup is absent.
+
+Evidence: session `dev-prod-alert-repo-validation.json`.
+
 Evidence: session `prod-ranked-canary-journal.json`,
 `prod-ranked-canary-observation-result.json`,
 `prod-operational-switch-failure-inspection.json`,
